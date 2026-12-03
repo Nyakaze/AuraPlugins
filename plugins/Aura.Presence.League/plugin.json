@@ -11,6 +11,7 @@
     "CommunityDragon, for queue, champion, skin and rank names and pictures"
   ],
   "processes": ["LeagueClientUx", "League of Legends"],
+  "stepAside": true,
   "showsActivity": true,
   "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.League"
 }

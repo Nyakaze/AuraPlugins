@@ -9,6 +9,7 @@
     "Roblox's public game, avatar and image pages online, for names and pictures"
   ],
   "processes": ["RobloxPlayerBeta"],
+  "stepAside": true,
   "showsActivity": true,
   "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Roblox"
 }

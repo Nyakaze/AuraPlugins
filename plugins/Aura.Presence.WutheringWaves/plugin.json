@@ -9,6 +9,7 @@
     "The names of the game's resource folders, for the game version"
   ],
   "processes": ["Client-Win64-Shipping"],
+  "stepAside": true,
   "showsActivity": true,
   "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.WutheringWaves"
 }
