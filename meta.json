@@ -38,14 +38,15 @@
         "LeagueClientUx",
         "League of Legends"
       ],
+      "stepAside": true,
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.League",
       "iconUrl": "plugins/Aura.Presence.League/icon.png",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.League-1.0.1/Aura.Presence.League-1.0.1.zip",
-      "sha256": "34044056f96a8e7dee78dfd9e1546815b36eb041170d6429521a0b6044eb0747",
-      "size": 63040
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.League-1.0.2/Aura.Presence.League-1.0.2.zip",
+      "sha256": "a08a3a4cab2fc2fd9db17196801d8eab1a6214b9c53c4cf94c8eefc176a37004",
+      "size": 63033
     },
     {
       "internalName": "Aura.Presence.MyAnimeListSync",
@@ -103,14 +104,15 @@
       "processes": [
         "RobloxPlayerBeta"
       ],
+      "stepAside": true,
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Roblox",
       "iconUrl": "plugins/Aura.Presence.Roblox/icon.png",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Roblox-1.0.1/Aura.Presence.Roblox-1.0.1.zip",
-      "sha256": "2c419f5bfc9272af30a146b9c77aee408a3decb847fd999fbd6d51aa2225eae4",
-      "size": 59579
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Roblox-1.0.2/Aura.Presence.Roblox-1.0.2.zip",
+      "sha256": "5da68d3ecacd9141ffb308f4e713d8adf78ed9e87bf432d3ff3782d73d0bff56",
+      "size": 59586
     },
     {
       "internalName": "Aura.Presence.SimklSync",
@@ -166,14 +168,15 @@
       "processes": [
         "VALORANT-Win64-Shipping"
       ],
+      "stepAside": true,
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Valorant",
       "iconUrl": "plugins/Aura.Presence.Valorant/icon.png",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Valorant-1.0.3/Aura.Presence.Valorant-1.0.3.zip",
-      "sha256": "597ae3c8ab55ca5078c90751d1050be6fceef03059c19c14033a89f7cfd28a60",
-      "size": 43988
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Valorant-1.0.4/Aura.Presence.Valorant-1.0.4.zip",
+      "sha256": "da6192e852813cd3f7670151f03f13b775716c34d2e4cde21308a49fa832d7ec",
+      "size": 43983
     },
     {
       "internalName": "Aura.Presence.WutheringWaves",
@@ -189,14 +192,15 @@
       "processes": [
         "Client-Win64-Shipping"
       ],
+      "stepAside": true,
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.WutheringWaves",
       "iconUrl": "plugins/Aura.Presence.WutheringWaves/icon.png",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.WutheringWaves-1.0.1/Aura.Presence.WutheringWaves-1.0.1.zip",
-      "sha256": "7def9417f4d2a7f39cad79bfb353afe08fc90a34351507d386d4f2a3019b7958",
-      "size": 60371
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.WutheringWaves-1.0.2/Aura.Presence.WutheringWaves-1.0.2.zip",
+      "sha256": "e618e4e4c7f7033ba48d4d8c55672e3cde68c5a9e0379fb1f7b82d7d57f2c3eb",
+      "size": 60376
     }
   ]
 }
