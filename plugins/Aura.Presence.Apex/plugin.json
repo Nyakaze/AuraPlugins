@@ -1,0 +1,15 @@
+{
+  "name": "Apex Legends",
+  "author": "Aura",
+  "description": "Shows your Apex Legends mode, map, squads left and party on your profile. Needs the Steam version; nothing to set up.",
+  "category": "Games",
+  "uses": [
+    "Whether Apex Legends is running",
+    "Steam on your PC, for what Apex tells Steam: your mode, map, squads left, score and party size",
+    "The Steam library in Apex's own folder, to ask Steam for that"
+  ],
+  "processes": ["r5apex_dx12", "r5apex"],
+  "stepAside": true,
+  "showsActivity": true,
+  "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Apex"
+}
