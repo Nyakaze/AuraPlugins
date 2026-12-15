@@ -52,6 +52,7 @@ jobs:
           dotnet run LeagueChecks.cs
           dotnet run WutheringWavesChecks.cs
           dotnet run ApexChecks.cs
+          dotnet run MinecraftChecks.cs
 
       - name: Pack and release new versions
         working-directory: AuraPlugins
