@@ -74,6 +74,35 @@
       "size": 63033
     },
     {
+      "internalName": "Aura.Presence.Minecraft",
+      "name": "Minecraft",
+      "author": "Aura",
+      "description": "Shows your Minecraft modpack, your dimension, your skin and whether you are in singleplayer or on a server, with its player count. Java Edition; nothing to set up.",
+      "category": "Games",
+      "uses": [
+        "Whether Minecraft is running, and its log file, for your dimension, your name, your latest advancement and whether you are in singleplayer or on a server",
+        "Your launcher's folders, for the modpack's name and version",
+        "Minecraft's saved server list, only if you turn on the server name",
+        "The server you are on, to ask it how many players are online",
+        "mc-heads.net online, for a picture of your skin by your name",
+        "Modrinth's and CFWidget's public modpack pages online, for the modpack's icon and link",
+        "Only if you turn on live details: a small script Aura adds to your modpack's kubejs folder, and the file it writes with your biome, quests and the item in your hand"
+      ],
+      "processes": [
+        "javaw",
+        "java"
+      ],
+      "stepAside": true,
+      "showsActivity": true,
+      "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Minecraft",
+      "iconUrl": "plugins/Aura.Presence.Minecraft/icon.png",
+      "version": "1.0.0",
+      "sdkVersion": "1.4",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Minecraft-1.0.0/Aura.Presence.Minecraft-1.0.0.zip",
+      "sha256": "8ad1ebc360f5222ed8691670deae0eea212f52d0ffdf10b325049b5a25b27b90",
+      "size": 94569
+    },
+    {
       "internalName": "Aura.Presence.MyAnimeListSync",
       "name": "MyAnimeList Sync",
       "author": "Aura",
