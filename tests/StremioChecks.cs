@@ -47,16 +47,39 @@ var library = StremioLibrary.Parse("""
     """);
 Check(library is { Name: "Eternally Yours", VideoId: "tt33078239:1:4" }, "latest watched library entry");
 
-var switchedAt = DateTimeOffset.Parse("2026-11-17T10:44:29Z");
 var stale = new LibraryEntry("tt43650265:1:4", "Full Clearing Another World under a Goddess with Zero Believers", "series", null,
     DateTimeOffset.Parse("2026-11-17T10:39:41Z"));
-Check(!StremioLibrary.Matches(stale, scene, switchedAt, null), "old entry for another show is not matched");
-Check(StremioLibrary.Matches(library!, scene, switchedAt, "tt43650265:1:4"), "fresh entry for the new show is matched");
-Check(!StremioLibrary.Matches(library!, scene, switchedAt, "tt33078239:1:4"), "entry of the previous file is not reused");
-Check(StremioLibrary.Matches(library!, scene, switchedAt.AddHours(1), null), "title match works without timing");
-Check(!StremioLibrary.Matches(library!, ReleaseName.Parse("Eternally.Yours.S01E05.mkv"), switchedAt, null), "episode mismatch is rejected");
-Check(!StremioLibrary.Matches(stale, fansub, switchedAt.AddHours(1), null), "romaji file name alone does not match the english entry");
-Check(StremioLibrary.Matches(stale, fansub, switchedAt.AddHours(1), null, "Full Clearing Another World under a Goddess with Zero Believers"), "looked-up english title matches the entry");
+Check(!StremioLibrary.Matches(stale, scene), "old entry for another show is not matched");
+Check(StremioLibrary.Matches(library!, scene), "entry for the same show is matched");
+Check(!StremioLibrary.Matches(library!, ReleaseName.Parse("Eternally.Yours.S01E05.mkv")), "episode mismatch is rejected");
+Check(!StremioLibrary.Matches(stale, fansub), "romaji file name alone does not match the english entry");
+Check(StremioLibrary.Matches(stale, fansub, "Full Clearing Another World under a Goddess with Zero Believers"), "looked-up english title matches the entry");
+
+const string niaListon = "Kyouran Reijou Nia Liston: Byoujaku Reijou ni Tenseishita kami-goroshi no Bujin no Kareinaru Musou Roku";
+var titleLine = StremioPlugin.ReleaseOf($"{niaListon} - The Restless Summer Break (1x9)");
+Check(titleLine is { Title: niaListon, Season: 1, Episode: 9, FansubStyle: false }, "stremio's title line gives the show, season and episode");
+Check(StremioPlugin.ReleaseOf("[Judas] Shinja Zero - S01E04.mkv") == fansub, "a file name is still read as a release");
+Check(StremioLibrary.Matches(new LibraryEntry("tt41296544:1:9", niaListon, "series", null, DateTimeOffset.UnixEpoch), titleLine),
+    "the title line matches stremio's library entry by name");
+Check(!StremioLibrary.Matches(new LibraryEntry("tt41296544:1:8", niaListon, "series", null, DateTimeOffset.UnixEpoch), titleLine),
+    "the previous episode's library entry is not matched");
+
+var niaOnAniList = new AniListMedia(206949, AniListMediaType.Anime, "Kyouran Reijou Nia Liston", "Nia Liston: The Merciless Maiden");
+Check(!StremioPlugin.AniListAccepts(titleLine, niaOnAniList), "stremio's long light novel name alone is not anilist's name");
+Check(StremioPlugin.AniListNames(niaListon).Any(name => StremioPlugin.AniListAccepts(titleLine with { Title = name }, niaOnAniList)),
+    "the name before the colon finds anilist's shorter name");
+Check(StremioPlugin.AniListNames("Frieren").SequenceEqual(["Frieren"]), "a name without a colon is searched once");
+Check(StremioPlugin.AniListAccepts(new ReleaseName("Magic Repo Man: Dumped by My Party, I'll Cash in with a Cute Support Fairy", 1, 1, false),
+    new AniListMedia(202250, AniListMediaType.Anime, null, "Magic Repo Man: Dumped by My Party, I’ll Cash In With a Cute Support Fairy")),
+    "anilist accepts stremio's exact name across punctuation and case");
+Check(!StremioPlugin.AniListAccepts(new ReleaseName("Dark", 1, 1, false),
+    new AniListMedia(2025, AniListMediaType.Anime, "Darker than Black: Kuro no Keiyakusha", "Darker than Black")), "anilist needs the exact name");
+var kaijuSeason2 = new ReleaseName("Kaijuu 8-gou", 2, 3, false);
+Check(StremioPlugin.AniListAccepts(kaijuSeason2, new AniListMedia(3, AniListMediaType.Anime, "Kaijuu 8-gou 2nd Season", "Kaiju No. 8 Season 2")),
+    "a later season takes anilist's entry for that season");
+Check(!StremioPlugin.AniListAccepts(kaijuSeason2, new AniListMedia(4, AniListMediaType.Anime, "Kaijuu 8-gou", "Kaiju No. 8")),
+    "a later season never takes the first season's entry");
+Check(StremioPlugin.AniListAccepts(ReleaseName.Parse("[Judas] Nia Liston - S01E08.mkv"), niaOnAniList), "fansub file names still match loosely");
 
 Check(Aura.Presence.Services.Cinemeta.CinemetaClient.NamesMatch("Dune Part Two", "Dune: Part Two"), "cinemeta name match ignores punctuation");
 Check(!Aura.Presence.Services.Cinemeta.CinemetaClient.NamesMatch("Dune Part Two", "Arrival"), "cinemeta name mismatch");
@@ -98,11 +121,6 @@ Check(StremioPlugin.KnownTitle("Demonzu Kuresto", devilsCrest, "Devils' Crest", 
 Check(StremioPlugin.KnownTitle("Demonzu Kuresto", devilsCrest, "Other Show", otherShow) == "Demonzu Kuresto", "the library name wins when the lookup found another show");
 Check(StremioPlugin.KnownTitle("Demonzu Kuresto", devilsCrest, null, null) == "Demonzu Kuresto", "the library name is kept without a lookup");
 Check(StremioPlugin.KnownTitle(null, null, "Devils' Crest", devilsCrest) == "Devils' Crest", "the looked-up title is used before the library entry");
-
-var endOfTwo = ReleaseName.Parse("devils.crest.s01e02.1080p.web.h264-sugoi%255BEZTVx.to%255D.mkv");
-Check(!StremioPlugin.TrustsPlayer(endOfTwo, new PlayerTitle("Demonzu Kuresto", null, 1, 3)), "a player already on the next episode is ignored");
-Check(StremioPlugin.TrustsPlayer(endOfTwo, new PlayerTitle("Demonzu Kuresto", null, 1, 2)), "a player on the file's episode is used");
-Check(StremioPlugin.TrustsPlayer(absolute, new PlayerTitle("Frieren", null, 1, 12)), "absolute file numbers still take the player's season");
 
 Console.WriteLine("All Stremio checks passed.");
 

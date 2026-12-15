@@ -70,8 +70,8 @@ public sealed partial record ReleaseName(string Title, int? Season, int? Episode
         .Select(pair => Uri.UnescapeDataString(pair["name=".Length..].Replace('+', ' ')))
         .FirstOrDefault(value => value.Length > 0);
 
-    private static string Normalize(string value) =>
-        string.Concat(value.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+    public static string Normalize(string? value) =>
+        string.Concat((value ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     [GeneratedRegex(@"\[[^\]]*\]|\([^)]*\)")]
     private static partial Regex Brackets();

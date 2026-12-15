@@ -57,17 +57,12 @@ public sealed class StremioLibrary
         return latest;
     }
 
-    public static bool Matches(LibraryEntry entry, ReleaseName release, DateTimeOffset firstSeen,
-        string? previousVideoId, string? lookedUpTitle = null)
+    public static bool Matches(LibraryEntry entry, ReleaseName release, string? lookedUpTitle = null)
     {
-        if (entry.VideoId == previousVideoId)
-            return false;
-
         if (release.Episode is { } episode && entry.Id.Episode is { } entryEpisode && episode != entryEpisode)
             return false;
 
-        return entry.Modified >= firstSeen - TimeSpan.FromMinutes(1) ||
-               ReleaseName.TitlesMatch(release.Title, entry.Name) ||
+        return ReleaseName.TitlesMatch(release.Title, entry.Name) ||
                (lookedUpTitle is not null && ReleaseName.TitlesMatch(lookedUpTitle, entry.Name));
     }
 

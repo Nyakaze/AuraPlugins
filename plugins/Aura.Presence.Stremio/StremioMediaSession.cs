@@ -3,7 +3,7 @@ using Windows.Media.Control;
 
 namespace Aura.Presence.Stremio;
 
-public sealed record StremioPlayback(string FileName, PlaybackState State, TimeSpan? Position, TimeSpan? Duration);
+public sealed record StremioPlayback(string Title, PlaybackState State, TimeSpan? Position, TimeSpan? Duration);
 
 public sealed class StremioMediaSession
 {

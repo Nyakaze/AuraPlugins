@@ -13,7 +13,6 @@ public sealed partial class StremioPlugin : IPresencePlugin
     private static readonly TimeSpan AllowedDrift = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan PausedHideDelay = TimeSpan.FromMinutes(5);
     private const int MissingPollsBeforeClear = 4;
-    private const int PlayerReadAttempts = 15;
     private const string UnknownTitle = "Stremio";
     private const string HideWhenPausedSetting = "hideWhenPaused";
 
@@ -28,21 +27,15 @@ public sealed partial class StremioPlugin : IPresencePlugin
     private bool _hideWhenPaused;
     private DateTimeOffset? _pausedSince;
 
-    private string? _fileName;
-    private ReleaseName? _release;
-    private DateTimeOffset _firstSeen;
-    private LibraryEntry? _entry;
+    private string? _title;
     private PlayerTitle? _player;
-    private int _playerReads;
-    private string? _previousVideoId;
-    private string? _previousFileName;
+    private ReleaseName? _release;
+    private LibraryEntry? _entry;
     private int _missingPolls;
     private ShownState? _shown;
     private DateTimeOffset _publishedAt;
     private string? _lookupKey;
     private volatile LookupResult? _lookup;
-    private string? _episodeKey;
-    private volatile string? _episodeTitle;
 
     public string Id => "stremio";
 
@@ -124,54 +117,28 @@ public sealed partial class StremioPlugin : IPresencePlugin
 
         _missingPolls = 0;
 
-        if (playback.FileName != _fileName)
+        if (playback.Title != _title)
         {
-            _previousVideoId = _entry?.VideoId ?? _previousVideoId;
-            _previousFileName = _fileName ?? _previousFileName;
-            _fileName = playback.FileName;
-            _release = ReleaseName.Parse(playback.FileName);
-            _firstSeen = DateTimeOffset.UtcNow;
+            _title = playback.Title;
+            _player = PlayerTitle.Parse(playback.Title);
+            _release = ReleaseOf(playback.Title);
             _entry = null;
-            _player = null;
-            _playerReads = 0;
-            _context.Log.Info($"Now playing '{playback.FileName}', read as '{_release.Title}' S{_release.Season}E{_release.Episode}.");
+            _context.Log.Info($"Now playing '{playback.Title}', read as '{_release.Title}' S{_release.Season}E{_release.Episode}.");
             StartLookup(_release);
         }
 
         _context.ReportHealth(PluginHealth.Healthy, "Reading Stremio through Windows media controls.");
 
-        if (_player is null && _playerReads < PlayerReadAttempts)
-            ReadPlayer();
-
         if (_entry is null)
             MatchLibraryEntry();
 
-        var media = ToNowPlaying(playback);
-        var episode = EpisodeOf(media);
-        StartEpisodeTitleLookup(episode);
-
-        if (episode is { } current && current.VideoId == _episodeKey && _episodeTitle is { } episodeTitle)
-            media = media with { EpisodeTitle = episodeTitle };
-
-        await ShowAsync(media);
+        await ShowAsync(ToNowPlaying(playback));
     }
 
-    private void ReadPlayer()
-    {
-        _playerReads++;
-        var read = StremioPlayer.Read(_release!.HasTitle ? _release.Title : null);
-
-        if (read is not null && !TrustsPlayer(_release, read))
-        {
-            _context.Log.Info($"Stremio's player shows S{read.Season:00}E{read.Episode:00}, but the file is S{_release.Season:00}E{_release.Episode:00}; going by the file.");
-            return;
-        }
-
-        _player = read;
-
-        if (_player is { } player)
-            _context.Log.Info($"Read S{player.Season:00}E{player.Episode:00} of '{player.Show}' from Stremio's player.");
-    }
+    public static ReleaseName ReleaseOf(string title) =>
+        PlayerTitle.Parse(title) is { } player
+            ? new ReleaseName(player.Show, player.Season, player.Episode, false)
+            : ReleaseName.Parse(title);
 
     private void MatchLibraryEntry()
     {
@@ -188,14 +155,11 @@ public sealed partial class StremioPlugin : IPresencePlugin
             return;
         }
 
-        var excludedVideoId = _fileName == _previousFileName ? null : _previousVideoId;
-        var release = _player is { } player ? _release! with { Season = player.Season, Episode = player.Episode } : _release!;
-
-        if (latest is null || !StremioLibrary.Matches(latest, release, _firstSeen, excludedVideoId, _lookup?.Title))
+        if (latest is null || !StremioLibrary.Matches(latest, _release!, _lookup?.Title))
             return;
 
         _entry = latest;
-        _context.Log.Info($"Matched '{_fileName}' to {latest.Name} ({latest.VideoId}).");
+        _context.Log.Info($"Matched '{_title}' to {latest.Name} ({latest.VideoId}).");
     }
 
     private NowPlaying ToNowPlaying(StremioPlayback playback)
@@ -213,7 +177,7 @@ public sealed partial class StremioPlugin : IPresencePlugin
 
         return new NowPlaying
         {
-            Title = KnownTitle(_entry?.Name, id?.Ids, lookup?.Title, lookup?.Ids) ?? (release.HasTitle ? release.Title : player?.Show ?? UnknownTitle),
+            Title = KnownTitle(_entry?.Name, id?.Ids, lookup?.Title, lookup?.Ids) ?? (release.HasTitle ? release.Title : UnknownTitle),
             Kind = kind,
             Season = kind is MediaKind.Episode ? player?.Season ?? id?.Season ?? release.Season : null,
             Episode = kind is MediaKind.Episode ? episode : null,
@@ -292,9 +256,6 @@ public sealed partial class StremioPlugin : IPresencePlugin
         IReadOnlyDictionary<string, string>? lookupIds) =>
         lookupTitle is not null && (entryName is null || SameShow(entryIds, lookupIds)) ? lookupTitle : entryName;
 
-    public static bool TrustsPlayer(ReleaseName release, PlayerTitle player) =>
-        release is not { Season: { } season, Episode: { } episode } || (player.Season == season && player.Episode == episode);
-
     private static bool SameShow(IReadOnlyDictionary<string, string>? entry, IReadOnlyDictionary<string, string>? lookup) =>
         entry is not null && lookup is not null &&
         entry.TryGetValue(MediaIdKeys.Imdb, out var imdb) && lookup.TryGetValue(MediaIdKeys.Imdb, out var lookedUp) && imdb == lookedUp;
@@ -368,9 +329,7 @@ public sealed partial class StremioPlugin : IPresencePlugin
         {
             try
             {
-                var result = release.FansubStyle ? await FromAniListAsync(release, token) : null;
-                result ??= await FromCinemetaAsync(release, token);
-                result ??= release.FansubStyle ? null : await FromAniListAsync(release, token);
+                var result = await FromAniListAsync(release, token) ?? await FromCinemetaAsync(release, token);
 
                 if (key != _lookupKey)
                     return;
@@ -392,10 +351,10 @@ public sealed partial class StremioPlugin : IPresencePlugin
 
     private async Task<LookupResult?> FromAniListAsync(ReleaseName release, CancellationToken token)
     {
-        var found = release.Season is > 1
-            ? await _aniList.FindAsync($"{release.Title} Season {release.Season}", release.Title, token)
-            : null;
-        found ??= await _aniList.FindAsync(release.Title, token);
+        AniListMedia? found = null;
+
+        foreach (var name in AniListNames(release.Title))
+            found ??= await FindOnAniListAsync(release with { Title = name }, token);
 
         if (found is null)
             return null;
@@ -425,45 +384,32 @@ public sealed partial class StremioPlugin : IPresencePlugin
                 YearOf(item.ReleaseInfo));
     }
 
-    private void StartEpisodeTitleLookup((string MetaId, string VideoId)? episode)
+    private Task<AniListMedia?> FindOnAniListAsync(ReleaseName release, CancellationToken token) =>
+        _aniList.FindAnimeAsync(release.Season is > 1 ? $"{release.Title} Season {release.Season}" : release.Title,
+            candidate => AniListAccepts(release, candidate), token);
+
+    public static IEnumerable<string> AniListNames(string title) =>
+        title.IndexOf(':') is > 0 and var colon ? [title, title[..colon].Trim()] : [title];
+
+    public static bool AniListAccepts(ReleaseName release, AniListMedia candidate) =>
+        NameFits(release, candidate.English) || NameFits(release, candidate.Romaji);
+
+    private static bool NameFits(ReleaseName release, string? candidate)
     {
-        if (episode is not { } current || current.VideoId == _episodeKey)
-            return;
+        var wanted = ReleaseName.Normalize(release.Title);
+        var found = ReleaseName.Normalize(candidate);
 
-        _episodeKey = current.VideoId;
-        _episodeTitle = null;
-        var token = _lifetime?.Token ?? CancellationToken.None;
+        if (wanted.Length == 0 || found.Length == 0)
+            return false;
 
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var title = await _cinemeta.GetEpisodeTitleAsync(current.MetaId, current.VideoId, token);
+        if (release.Season is > 1)
+            return found != wanted && (release.FansubStyle
+                ? found.Contains(wanted, StringComparison.Ordinal)
+                : found.StartsWith(wanted, StringComparison.Ordinal));
 
-                if (current.VideoId == _episodeKey)
-                    _episodeTitle = title;
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                _context.Log.Warn($"Looking up the episode title for {current.VideoId} failed.", exception);
-            }
-        }, token);
-    }
-
-    private static (string MetaId, string VideoId)? EpisodeOf(NowPlaying media)
-    {
-        if (media.Kind is not MediaKind.Episode || media.Episode is not { } episode)
-            return null;
-
-        if (media.Ids.TryGetValue(MediaIdKeys.Imdb, out var imdb) && media.Season is { } season)
-            return (imdb, $"{imdb}:{season}:{episode}");
-
-        return media.Ids.TryGetValue(MediaIdKeys.Kitsu, out var kitsu)
-            ? ($"kitsu:{kitsu}", $"kitsu:{kitsu}:{episode}")
-            : null;
+        return release.FansubStyle
+            ? found.Contains(wanted, StringComparison.Ordinal) || wanted.Contains(found, StringComparison.Ordinal)
+            : found == wanted;
     }
 
     private static int? YearOf(string? releaseInfo) =>
@@ -475,18 +421,13 @@ public sealed partial class StremioPlugin : IPresencePlugin
 
     private async Task ClearAsync()
     {
-        _previousVideoId = _entry?.VideoId ?? _previousVideoId;
-        _previousFileName = _fileName ?? _previousFileName;
-        _fileName = null;
+        _title = null;
+        _player = null;
         _release = null;
         _entry = null;
-        _player = null;
-        _playerReads = 0;
         _missingPolls = 0;
         _lookupKey = null;
         _lookup = null;
-        _episodeKey = null;
-        _episodeTitle = null;
         _pausedSince = null;
 
         if (_shown is null && _publishedAt == default)

@@ -4,8 +4,8 @@
   "description": "Shows what you watch in Stremio on your profile. Nothing to set up.",
   "category": "Video",
   "uses": [
-    "Windows media controls, for what is playing",
-    "Stremio’s player and saved library, for titles and episodes",
+    "Windows media controls, for the show, episode and playback",
+    "Stremio’s saved library, for posters and show IDs",
     "AniList and Cinemeta online, for posters and links"
   ],
   "showsActivity": true,
