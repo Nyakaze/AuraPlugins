@@ -5,7 +5,7 @@
   "category": "Games",
   "uses": [
     "Whether Minecraft is running, and its log file, for your dimension, your name, your latest advancement and whether you are in singleplayer or on a server",
-    "Your launcher's folders, for the modpack's name and version",
+    "Your launcher's folders, for the modpack's name and version and whether it shows a Discord card of its own",
     "Minecraft's saved server list, only if you turn on the server name",
     "The server you are on, to ask it how many players are online",
     "mc-heads.net online, for a picture of your skin by your name",

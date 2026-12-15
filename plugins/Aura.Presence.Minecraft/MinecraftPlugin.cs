@@ -64,7 +64,8 @@ public sealed class MinecraftPlugin : IPresencePlugin
     private const string FolderSetting = "instancesFolder";
     private const string ShownCard = "On your activity";
     private const string LiveCard = "Live details";
-    private const string LauncherCard = "Launcher";
+    private const string LauncherCard = "Your modpack";
+    private const string OwnCardGuide = "https://github.com/Nyakaze/AuraPlugins/blob/main/plugins/Aura.Presence.Minecraft/README.md#turn-off-the-modpacks-own-card";
     private const string CurseForge = "https://www.curseforge.com/";
     private const int MaxUrl = 256;
 
@@ -72,6 +73,7 @@ public sealed class MinecraftPlugin : IPresencePlugin
     private static readonly string[] WindowClasses = ["GLFW30", "LWJGL"];
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan FolderGrace = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan LiveGrace = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan IconRetry = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan PlayersInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Turn = TimeSpan.FromSeconds(20);
@@ -90,6 +92,7 @@ public sealed class MinecraftPlugin : IPresencePlugin
     private MinecraftPack _pack = new("Minecraft");
     private MinecraftPlace? _loggedPlace;
     private bool _scripted;
+    private DateTimeOffset? _liveMissingSince;
     private string? _icon;
     private IReadOnlyList<PresenceButton> _buttons = [];
     private DateTimeOffset _iconTriedAt;
@@ -123,6 +126,8 @@ public sealed class MinecraftPlugin : IPresencePlugin
         new ToggleSetting(BiomeSetting, "Biome", true, "Such as \"Dark Forest\", next to the dimension.") { Card = LiveCard, ShowWhen = UsesLive },
         new ToggleSetting(QuestsSetting, "Quests", true, "How many quests your team has finished, for packs with FTB Quests.") { Card = LiveCard, ShowWhen = UsesLive },
         new ToggleSetting(HeldItemSetting, "Item in hand", true) { Card = LiveCard, ShowWhen = UsesLive },
+        new LinkSetting("The modpack's own card", _ => new Uri(OwnCardGuide), "Show me how",
+            "Many modpacks show a Discord card of their own, which can hide Aura's. In All the Mods, turn it off in the game under Mods → AllTheTweaks → Config.") { Card = LauncherCard },
         new TextSetting(FolderSetting, "Instances folder", "",
             "Only if your modpacks aren't in the usual folder of PolyMC, Prism Launcher, CurseForge, the Modrinth App or Minecraft's own launcher.") { Card = LauncherCard }
     ];
@@ -284,6 +289,7 @@ public sealed class MinecraftPlugin : IPresencePlugin
             _pack = new MinecraftPack("Minecraft");
             _loggedPlace = null;
             _scripted = false;
+            _liveMissingSince = null;
             _icon = null;
             _buttons = [];
             _iconTriedAt = default;
@@ -326,11 +332,12 @@ public sealed class MinecraftPlugin : IPresencePlugin
 
         var live = _scripted ? _instance?.Live(now.UtcDateTime) : null;
         var lost = _log is null && now - game.StartedAt >= FolderGrace;
-        _context.ReportHealth(lost ? PluginHealth.Degraded : PluginHealth.Healthy,
-            lost ? "Couldn't find your Minecraft folder; add it below."
-            : _live && _instance is not null && !_scripted ? $"Showing {_pack.Name}. It has no KubeJS, so there are no live details."
-            : _scripted && live is null && place.Kind != PlaceKind.Menu ? $"Showing {_pack.Name}. Press F3+T in the game to load the live details."
-            : $"Showing {_pack.Name}.");
+        _liveMissingSince = _scripted && live is null && place.Kind != PlaceKind.Menu ? _liveMissingSince ?? now : null;
+        var problem = lost ? "Couldn't find your Minecraft folder; add it below."
+            : _instance?.OwnCard() is { } howToTurnOff ? $"{_pack.Name} shows its own Discord card too, which can hide this one. {howToTurnOff}"
+            : now - _liveMissingSince >= LiveGrace ? "The live details aren't loaded yet. Press F3+T in the game."
+            : null;
+        _context.ReportHealth(problem is null ? PluginHealth.Healthy : PluginHealth.Degraded, problem ?? $"Showing {_pack.Name}.");
         (string Host, int Port)? server = place is { Kind: PlaceKind.Server, Host: { } host } ? (host, place.Port) : null;
 
         if (server != _askedServer)

@@ -194,6 +194,31 @@ try
     File.WriteAllBytes(servers, [10, 0, 0, 9, 0, 0, 0, 127, 255, 255, 255]);
     Check(instance.ServerName("mc.example.net", 25565) is null, "an impossible list doesn't hang");
 
+    Check(instance.OwnCard() is null, "a pack without a card of its own");
+    var config = Path.Combine(running, "config");
+    var mods = Directory.CreateDirectory(Path.Combine(running, "mods")).FullName;
+    var tweaks = Path.Combine(mods, "allthetweaks-1.21.1-2.12.1.jar");
+    File.WriteAllText(Path.Combine(config, "allthetweaks-client.toml"), "#Enable Discord Rich Presence for this player\r\nrpc_enabled = true\r\n");
+    Check(instance.OwnCard() is null, "settings left behind by a removed mod don't count");
+    File.WriteAllText(tweaks, "");
+    Check(instance.OwnCard()?.Contains("Mods → AllTheTweaks → Config") == true, "All the Mods packs say where to turn their card off");
+    File.WriteAllText(Path.Combine(config, "allthetweaks-common.toml"), "[discord]\n\t#Enable Discord Rich Presence\n\tdiscord = false\n");
+    Check(instance.OwnCard() is null, "a card the pack turned off for everyone");
+    File.WriteAllText(Path.Combine(config, "allthetweaks-common.toml"), "[discord]\n\tdiscord = true\n");
+    File.WriteAllText(Path.Combine(config, "allthetweaks-client.toml"), "rpc_enabled = false\n");
+    Check(instance.OwnCard() is null, "the hint goes away once the card is off");
+    File.Delete(Path.Combine(config, "allthetweaks-client.toml"));
+    Check(instance.OwnCard()?.Contains("allthetweaks-common.toml") == true, "older All the Mods packs only have the file");
+    File.Delete(tweaks);
+
+    File.WriteAllText(Path.Combine(mods, "SimpleDiscordRichPresence-fabric-88.0.1-build.54+mc1.21.1.jar"), "");
+    File.WriteAllText(Path.Combine(config, "sdrp-common.json5"), "{\n\t// set this to false.\n\t\"enabled\": true,\n\t\"logState\": false\n}");
+    Check(instance.OwnCard()?.Contains("sdrp-common.json5") == true, "Simple Discord Rich Presence is recognised");
+    File.WriteAllText(Path.Combine(config, "sdrp-common.json5"), "{\n\t\"enabled\": false,\n\t\"screens\": {\n\t\t\"enabled\": true\n\t}\n}");
+    Check(instance.OwnCard() is null, "only its main switch counts");
+    File.WriteAllText(Path.Combine(mods, "rpc-1.2.7+26.1-26.2.jar"), "");
+    Check(instance.OwnCard() is null, "a mod that only sounds like it is left alone");
+
     Check(!instance.UseScript(true) && !Directory.Exists(Path.Combine(running, "kubejs")), "a pack without KubeJS gets no script");
     var scripts = Directory.CreateDirectory(Path.Combine(running, "kubejs", "client_scripts")).FullName;
     var script = Path.Combine(scripts, "aura_presence.js");

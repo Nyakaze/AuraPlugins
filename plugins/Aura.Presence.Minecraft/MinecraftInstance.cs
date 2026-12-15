@@ -75,6 +75,23 @@ public sealed partial record MinecraftInstance(string GameFolder)
         }
     }
 
+    public string? OwnCard()
+    {
+        string? Config(string name) => ReadText(Path.Combine(GameFolder, "config", name));
+        var tweaks = Config("allthetweaks-client.toml");
+        var tweaksForAll = TweaksForAll().Match(Config("allthetweaks-common.toml") ?? "").Groups["on"].Value;
+
+        if (tweaksForAll != "false" && (tweaks is null ? tweaksForAll == "true" : TweaksCard().IsMatch(tweaks)) && HasMod("allthetweaks"))
+            return tweaks is null
+                ? "Set discord to false in config\\allthetweaks-common.toml and restart the game."
+                : "In the game, open Mods → AllTheTweaks → Config and turn off \"Discord Rich Presence Enabled\".";
+
+        return SimpleCard().Match(Config("sdrp-common.json5") ?? Config("sdrp-common.json") ?? "").Groups["on"].Value == "true" &&
+               (HasMod("SimpleDiscordRichPresence") || HasMod("sdrp"))
+            ? "Set \"enabled\" to false in config\\sdrp-common.json5 and restart the game."
+            : null;
+    }
+
     public bool UseScript(bool wanted)
     {
         var folder = Path.Combine(GameFolder, "kubejs", "client_scripts");
@@ -119,6 +136,13 @@ public sealed partial record MinecraftInstance(string GameFolder)
         }
     }
 
+    private bool HasMod(string name)
+    {
+        var mods = Path.Combine(GameFolder, "mods");
+
+        return Directory.Exists(mods) && Directory.EnumerateFiles(mods, $"{name}*.jar").Any();
+    }
+
     private static string? ReadText(string file)
     {
         try
@@ -133,6 +157,15 @@ public sealed partial record MinecraftInstance(string GameFolder)
 
     [GeneratedRegex(@"^\s*modpackProjectID\s*=\s*(?<id>[1-9]\d*)", RegexOptions.Multiline)]
     private static partial Regex ProjectId();
+
+    [GeneratedRegex(@"^\s*rpc_enabled\s*=\s*true\b", RegexOptions.Multiline)]
+    private static partial Regex TweaksCard();
+
+    [GeneratedRegex(@"^\s*discord\s*=\s*(?<on>true|false)\b", RegexOptions.Multiline)]
+    private static partial Regex TweaksForAll();
+
+    [GeneratedRegex("""^\s*"enabled"\s*:\s*(?<on>true|false)\b""", RegexOptions.Multiline)]
+    private static partial Regex SimpleCard();
 
     [GeneratedRegex("§.|�")]
     private static partial Regex Formatting();
