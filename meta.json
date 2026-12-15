@@ -81,7 +81,7 @@
       "category": "Games",
       "uses": [
         "Whether Minecraft is running, and its log file, for your dimension, your name, your latest advancement and whether you are in singleplayer or on a server",
-        "Your launcher's folders, for the modpack's name and version",
+        "Your launcher's folders, for the modpack's name and version and whether it shows a Discord card of its own",
         "Minecraft's saved server list, only if you turn on the server name",
         "The server you are on, to ask it how many players are online",
         "mc-heads.net online, for a picture of your skin by your name",
@@ -96,11 +96,11 @@
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Minecraft",
       "iconUrl": "plugins/Aura.Presence.Minecraft/icon.png",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Minecraft-1.0.0/Aura.Presence.Minecraft-1.0.0.zip",
-      "sha256": "8ad1ebc360f5222ed8691670deae0eea212f52d0ffdf10b325049b5a25b27b90",
-      "size": 94569
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Minecraft-1.0.1/Aura.Presence.Minecraft-1.0.1.zip",
+      "sha256": "f8f7402f2876221d9b3ba179a3c313cd02861ac661577fad4b3581db16fcafda",
+      "size": 99296
     },
     {
       "internalName": "Aura.Presence.MyAnimeListSync",
