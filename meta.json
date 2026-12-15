@@ -165,18 +165,18 @@
       "description": "Shows what you watch in Stremio on your profile. Nothing to set up.",
       "category": "Video",
       "uses": [
-        "Windows media controls, for what is playing",
-        "Stremio’s player and saved library, for titles and episodes",
+        "Windows media controls, for the show, episode and playback",
+        "Stremio’s saved library, for posters and show IDs",
         "AniList and Cinemeta online, for posters and links"
       ],
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Stremio",
       "iconUrl": "plugins/Aura.Presence.Stremio/icon.png",
-      "version": "1.1.3",
+      "version": "1.2.0",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Stremio-1.1.3/Aura.Presence.Stremio-1.1.3.zip",
-      "sha256": "c5dbf719e9169b04ae56fd2061f81bce55d734cc39071bc7c3350c4328d4423d",
-      "size": 62230
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Stremio-1.2.0/Aura.Presence.Stremio-1.2.0.zip",
+      "sha256": "66062021f56842b6de362f056679d1288d62a4827535f3c65da22daf022f6cb5",
+      "size": 58131
     },
     {
       "internalName": "Aura.Presence.Valorant",
