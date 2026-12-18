@@ -14,6 +14,7 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
     public const string ThresholdSetting = "watchedPercent";
     public const int DefaultThreshold = 80;
     public const string AddToListSetting = "addToWatching";
+    public const string RewatchSetting = "countRewatches";
     public const string Redirect = "http://localhost:47301/";
 
     private static readonly Uri ClientsPage = new("https://myanimelist.net/apiconfig");
@@ -26,6 +27,7 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
     private IDisposable? _subscription;
     private int _threshold;
     private bool _addToList;
+    private bool _countRewatches;
     private volatile string? _accountName;
     private string? _watching;
 
@@ -44,6 +46,9 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
             { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
         new ToggleSetting(AddToListSetting, "Add to Watching", true,
                 "Puts a show on your Watching list as you watch it, also from Plan to Watch, On Hold or Dropped. Off: only shows already on Watching are updated.")
+            { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
+        new ToggleSetting(RewatchSetting, "Count rewatches", false,
+                "Watching episode 1 of a show you've completed starts a rewatch. Its last episode ends the rewatch and adds one to your times rewatched.")
             { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
         new TextSetting(TokenSetting, _accountName is { } name ? $"Signed in as {name}" : "MyAnimeList account", "",
                 "Your access token. Click it to see it, or clear it to sign out.", Monospace: true, Secret: true)
@@ -114,12 +119,19 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
     public static bool Accepts(string title, int? season, MalAnime candidate, bool strict) =>
         TitleMatches(title, season, candidate.English, strict) || TitleMatches(title, season, candidate.Title, strict);
 
-    public static (string Status, bool Rewatching)? StatusFor(int episode, MalAnime anime, bool addToList)
+    public static (string Status, bool Rewatching, int? Rewatched)? StatusFor(int episode, MalAnime anime, bool addToList, bool countRewatches = false)
     {
-        if (anime.Watched >= episode || anime.Episodes < episode || !addToList && anime.Status != "watching" && !anime.Rewatching)
+        var starting = countRewatches && episode == 1 && anime is { Status: "completed", Rewatching: false };
+
+        if (!starting && (anime.Watched >= episode || anime.Episodes < episode || !addToList && anime.Status != "watching" && !anime.Rewatching))
             return null;
 
-        return anime.Episodes <= episode ? ("completed", false) : anime.Rewatching ? ("completed", true) : ("watching", false);
+        var rewatching = starting || anime.Rewatching;
+
+        if (anime.Episodes <= episode)
+            return ("completed", false, rewatching ? anime.Rewatched + 1 : null);
+
+        return rewatching ? ("completed", true, null) : ("watching", false, null);
     }
 
     private static bool TitleMatches(string title, int? season, string? candidate, bool strict)
@@ -146,6 +158,7 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
         var settings = _context.Settings;
         _threshold = Math.Clamp(settings.Get(ThresholdSetting, DefaultThreshold), 50, 100);
         _addToList = settings.Get(AddToListSetting, true);
+        _countRewatches = settings.Get(RewatchSetting, false);
         _account = new MyAnimeListAccount(_http, settings.Get(ClientIdSetting, ""),
             new MalTokens(settings.Get(TokenSetting, ""), settings.Get(RefreshTokenSetting, "")), Save);
         _tracker = new WatchTracker(_threshold);
@@ -304,14 +317,15 @@ public sealed class MyAnimeListSyncPlugin : IPresencePlugin
                 return;
             }
 
-            if (StatusFor(episode, anime, _addToList) is not { } next)
+            if (StatusFor(episode, anime, _addToList, _countRewatches) is not { } next)
             {
-                _context.Log.Info($"Skipped {label} on {anime.Title} ({id}): {anime.Status ?? "not on your list"}, watched {anime.Watched?.ToString() ?? "none"} of {anime.Episodes?.ToString() ?? "?"}.");
+                _context.Log.Info($"Skipped {label} on {anime.Title} ({id}): {anime.Status ?? "not on your list"}, watched {anime.Watched?.ToString() ?? "none"} of {anime.Episodes?.ToString() ?? "?"}, rewatched {anime.Rewatched} times.");
                 return;
             }
 
-            await _account.SaveAsync(id, episode, next.Status, next.Rewatching, token);
-            _context.Log.Info($"Marked {anime.Title} ({id}) episode {episode} as watched, status {next.Status}{(next.Rewatching ? ", rewatching" : "")}, from {label}.");
+            await _account.SaveAsync(id, episode, next.Status, next.Rewatching, next.Rewatched, token);
+            _context.Log.Info($"Marked {anime.Title} ({id}) episode {episode} as watched, status {next.Status}{(next.Rewatching ? ", rewatching" : "")}" +
+                              $"{(next.Rewatched is { } times ? $", rewatched {times} times" : "")}, from {label}.");
             _context.ReportHealth(PluginHealth.Healthy, $"Marked {anime.Title} episode {episode} as watched.");
         }
         catch (Exception) when (token.IsCancellationRequested)

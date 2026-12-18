@@ -14,13 +14,13 @@ public sealed class MalException(string message, int status) : Exception(message
 }
 
 public sealed record MalAnime(int Id, string Title, string? English, int? Episodes = null, int? Watched = null, string? Status = null,
-    bool Rewatching = false);
+    bool Rewatching = false, int Rewatched = 0);
 
 public sealed record MalTokens(string Access, string Refresh);
 
 public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalTokens tokens, Action<MalTokens> saved)
 {
-    private const string AnimeFields = "alternative_titles,num_episodes,my_list_status";
+    private const string AnimeFields = "alternative_titles,num_episodes,my_list_status{status,num_episodes_watched,is_rewatching,num_times_rewatched}";
 
     private static readonly Uri Api = new("https://api.myanimelist.net/v2/");
     private static readonly Uri TokenEndpoint = new("https://myanimelist.net/v1/oauth2/token");
@@ -63,13 +63,20 @@ public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalToke
         }
     }
 
-    public Task SaveAsync(int id, int watched, string status, bool rewatching, CancellationToken cancellationToken = default) =>
-        SendAsync(HttpMethod.Patch, $"anime/{id}/my_list_status", new Dictionary<string, string>
+    public Task SaveAsync(int id, int watched, string status, bool rewatching, int? rewatched, CancellationToken cancellationToken = default)
+    {
+        var form = new Dictionary<string, string>
         {
             ["status"] = status,
             ["is_rewatching"] = rewatching ? "true" : "false",
             ["num_watched_episodes"] = watched.ToString()
-        }, cancellationToken);
+        };
+
+        if (rewatched is { } times)
+            form["num_times_rewatched"] = times.ToString();
+
+        return SendAsync(HttpMethod.Patch, $"anime/{id}/my_list_status", form, cancellationToken);
+    }
 
     public static MalAnime ToAnime(JsonElement node)
     {
@@ -82,7 +89,8 @@ public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalToke
             Number(node, "num_episodes") is > 0 and var episodes ? episodes : null,
             Number(listed, "num_episodes_watched"),
             Text(listed, "status"),
-            Child(listed, "is_rewatching").ValueKind is JsonValueKind.True);
+            Child(listed, "is_rewatching").ValueKind is JsonValueKind.True,
+            Number(listed, "num_times_rewatched") ?? 0);
     }
 
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, Dictionary<string, string>? form,

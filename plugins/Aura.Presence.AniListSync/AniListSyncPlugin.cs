@@ -1,4 +1,7 @@
+using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aura.Presence.Sdk;
 using Aura.Presence.Services.AniList;
 
@@ -11,6 +14,7 @@ public sealed class AniListSyncPlugin : IPresencePlugin
     public const string ThresholdSetting = "watchedPercent";
     public const int DefaultThreshold = 80;
     public const string AddToListSetting = "addToWatching";
+    public const string RewatchSetting = "countRewatches";
     public const string PinRedirect = "https://anilist.co/api/v2/oauth/pin";
 
     private static readonly Uri DeveloperPage = new("https://anilist.co/settings/developer");
@@ -20,10 +24,12 @@ public sealed class AniListSyncPlugin : IPresencePlugin
     private CancellationTokenSource? _lifetime;
     private AniListClient _lookup = null!;
     private AniListAccount _account = null!;
+    private AniListRepeat _repeat = null!;
     private WatchTracker _tracker = null!;
     private IDisposable? _subscription;
     private int _threshold;
     private bool _addToList;
+    private bool _countRewatches;
     private volatile string? _accountName;
     private string? _watching;
 
@@ -42,6 +48,9 @@ public sealed class AniListSyncPlugin : IPresencePlugin
             { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
         new ToggleSetting(AddToListSetting, "Add to Watching", true,
                 "Puts a show on your Watching list as you watch it, also from Planning, Paused or Dropped. Off: only shows already on Watching are updated.")
+            { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
+        new ToggleSetting(RewatchSetting, "Count rewatches", false,
+                "Watching episode 1 of a show you've completed starts a rewatch. Its last episode marks it completed again and adds one to your rewatch count.")
             { ShowWhen = settings => SetupStep(settings) is null, Card = "sync" },
         new TextSetting(TokenSetting, _accountName is { } name ? $"Signed in as {name}" : "AniList account", "",
                 "Your access token. Click it to see it, or clear it to sign out.", Monospace: true, Secret: true)
@@ -79,8 +88,10 @@ public sealed class AniListSyncPlugin : IPresencePlugin
 
         _threshold = Math.Clamp(context.Settings.Get(ThresholdSetting, DefaultThreshold), 50, 100);
         _addToList = context.Settings.Get(AddToListSetting, true);
+        _countRewatches = context.Settings.Get(RewatchSetting, false);
         _lookup = new AniListClient(_http);
         _account = new AniListAccount(_http, token);
+        _repeat = new AniListRepeat(_http, token);
         _tracker = new WatchTracker(_threshold);
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var lifetime = _lifetime.Token;
@@ -116,12 +127,16 @@ public sealed class AniListSyncPlugin : IPresencePlugin
     public static bool Accepts(string title, int? season, AniListMedia candidate, bool strict) =>
         TitleMatches(title, season, candidate.English, strict) || TitleMatches(title, season, candidate.Romaji, strict);
 
-    public static string? StatusFor(int episode, AniListEntry entry, bool addToList)
+    public static (string Status, bool FinishesRewatch)? StatusFor(int episode, AniListEntry entry, bool addToList, bool countRewatches = false)
     {
-        if (entry.Progress >= episode || entry.Episodes < episode || !addToList && entry.Status is not ("CURRENT" or "REPEATING"))
+        var starting = countRewatches && episode == 1 && entry.Status == "COMPLETED";
+
+        if (!starting && (entry.Progress >= episode || entry.Episodes < episode || !addToList && entry.Status is not ("CURRENT" or "REPEATING")))
             return null;
 
-        return entry.Episodes <= episode ? "COMPLETED" : entry.Status == "REPEATING" ? "REPEATING" : "CURRENT";
+        var rewatching = starting || entry.Status == "REPEATING";
+
+        return entry.Episodes <= episode ? ("COMPLETED", rewatching) : (rewatching ? "REPEATING" : "CURRENT", false);
     }
 
     private static bool TitleMatches(string title, int? season, string? candidate, bool strict)
@@ -200,14 +215,23 @@ public sealed class AniListSyncPlugin : IPresencePlugin
                 return;
             }
 
-            if (StatusFor(episode, entry, _addToList) is not { } status)
+            if (StatusFor(episode, entry, _addToList, _countRewatches) is not var (status, finishesRewatch))
             {
                 _context.Log.Info($"Skipped {label} on {entry.Title} ({id}): {entry.Status ?? "not on your list"}, progress {entry.Progress?.ToString() ?? "none"} of {entry.Episodes?.ToString() ?? "?"}.");
                 return;
             }
 
-            await _account.SaveProgressAsync(id, episode, status, token);
-            _context.Log.Info($"Marked {entry.Title} ({id}) episode {episode} as watched, status {status}, from {label}.");
+            if (finishesRewatch)
+            {
+                var repeat = await _repeat.FinishAsync(id, episode, token);
+                _context.Log.Info($"Marked {entry.Title} ({id}) episode {episode} as watched and finished rewatch {repeat}, from {label}.");
+            }
+            else
+            {
+                await _account.SaveProgressAsync(id, episode, status, token);
+                _context.Log.Info($"Marked {entry.Title} ({id}) episode {episode} as watched, status {status}, from {label}.");
+            }
+
             _context.ReportHealth(PluginHealth.Healthy, $"Marked {entry.Title} episode {episode} as watched.");
         }
         catch (Exception) when (token.IsCancellationRequested)
@@ -274,5 +298,57 @@ public sealed class WatchTracker(int percent)
     {
         lock (_gate)
             _claimed.Remove(key);
+    }
+}
+
+public sealed class AniListRepeat(HttpClient http, string token)
+{
+    private static readonly Uri Endpoint = new("https://graphql.anilist.co");
+
+    private const string RepeatQuery = "query ($id: Int) { Media(id: $id) { mediaListEntry { repeat } } }";
+
+    private const string FinishMutation = """
+        mutation ($mediaId: Int, $progress: Int, $repeat: Int) {
+          SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: COMPLETED, repeat: $repeat) { repeat }
+        }
+        """;
+
+    public async Task<int> FinishAsync(int mediaId, int progress, CancellationToken cancellationToken)
+    {
+        var entry = (await QueryAsync(RepeatQuery, new JsonObject { ["id"] = mediaId }, cancellationToken)).GetProperty("Media").GetProperty("mediaListEntry");
+        var repeat = (entry.ValueKind is JsonValueKind.Object && entry.GetProperty("repeat") is { ValueKind: JsonValueKind.Number } count ? count.GetInt32() : 0) + 1;
+        await QueryAsync(FinishMutation, new JsonObject { ["mediaId"] = mediaId, ["progress"] = progress, ["repeat"] = repeat }, cancellationToken);
+
+        return repeat;
+    }
+
+    private async Task<JsonElement> QueryAsync(string query, JsonObject variables, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        request.Content = new StringContent(new JsonObject { ["query"] = query, ["variables"] = variables }.ToJsonString(), Encoding.UTF8, "application/json");
+        request.Headers.Accept.ParseAdd("application/json");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var status = (int)response.StatusCode;
+        JsonElement root;
+
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            root = document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            throw new AniListException($"AniList answered {status} {response.ReasonPhrase}.", status);
+        }
+
+        if (root.TryGetProperty("errors", out var errors) && errors is { ValueKind: JsonValueKind.Array } && errors.GetArrayLength() > 0)
+            throw new AniListException(errors[0].TryGetProperty("message", out var message) ? message.GetString() ?? "AniList failed." : "AniList failed.",
+                errors[0].TryGetProperty("status", out var code) && code.ValueKind is JsonValueKind.Number ? code.GetInt32() : status);
+
+        return root.TryGetProperty("data", out var data) && data.ValueKind is JsonValueKind.Object
+            ? data
+            : throw new AniListException($"AniList answered {status} {response.ReasonPhrase}.", status);
     }
 }
