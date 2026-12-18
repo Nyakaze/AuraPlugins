@@ -53,6 +53,7 @@ jobs:
           dotnet run WutheringWavesChecks.cs
           dotnet run ApexChecks.cs
           dotnet run MinecraftChecks.cs
+          dotnet run SerienStreamChecks.cs
 
       - name: Pack and release new versions
         working-directory: AuraPlugins

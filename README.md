@@ -9,6 +9,7 @@ The official plugins for [Aura](https://github.com/Nyakaze/AuraPresence), the Ri
 | [MyAnimeList Sync](plugins/Aura.Presence.MyAnimeListSync) | Marks the anime episodes you watch as watched on your MyAnimeList. |
 | [Simkl Sync](plugins/Aura.Presence.SimklSync) | Marks the movies, episodes and anime you watch as watched on your Simkl. |
 | [Netflix](plugins/Aura.Presence.Netflix) | Shows what you watch on Netflix in your browser on your profile. Needs the Aura browser extension. |
+| [SerienStream](plugins/Aura.Presence.SerienStream) | Shows what you watch on SerienStream (s.to) and its other addresses in your browser on your profile. Needs the Aura browser extension. |
 | [Roblox](plugins/Aura.Presence.Roblox) | Shows the Roblox game you play on your profile. Nothing to set up. |
 | [Valorant](plugins/Aura.Presence.Valorant) | Shows your VALORANT mode, map, agent, score and party on your profile. Nothing to set up. |
 | [League of Legends](plugins/Aura.Presence.League) | Shows your League of Legends queue, champion, skin, KDA and party on your profile. Nothing to set up. |
@@ -39,7 +40,7 @@ Set `AuraRoot` to build against a checkout somewhere else. The workflow checks A
 
 - `dotnet build AuraPlugins.slnx`: a Debug build also copies each plugin into the sibling Aura's `bin\Debug\net10.0-windows10.0.19041.0\plugins\`, where a Debug Aura loads it ahead of installed plugins.
 - `dotnet run pack.cs`: a dry run. It builds and zips into `dist/` and writes `dist/meta.json`; nothing is published.
-- `dotnet run StremioChecks.cs`, `dotnet run AniListSyncChecks.cs`, `dotnet run MyAnimeListSyncChecks.cs`, `dotnet run SimklSyncChecks.cs`, `dotnet run NetflixChecks.cs`, `dotnet run RobloxChecks.cs`, `dotnet run ValorantChecks.cs`, `dotnet run LeagueChecks.cs`, `dotnet run WutheringWavesChecks.cs`, `dotnet run ApexChecks.cs` and `dotnet run MinecraftChecks.cs` in `tests/`.
+- `dotnet run StremioChecks.cs`, `dotnet run AniListSyncChecks.cs`, `dotnet run MyAnimeListSyncChecks.cs`, `dotnet run SimklSyncChecks.cs`, `dotnet run NetflixChecks.cs`, `dotnet run RobloxChecks.cs`, `dotnet run ValorantChecks.cs`, `dotnet run LeagueChecks.cs`, `dotnet run WutheringWavesChecks.cs`, `dotnet run ApexChecks.cs`, `dotnet run MinecraftChecks.cs` and `dotnet run SerienStreamChecks.cs` in `tests/`.
 
 ## Adding a plugin
 
