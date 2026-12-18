@@ -15,11 +15,11 @@
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.AniListSync",
       "iconUrl": "plugins/Aura.Presence.AniListSync/icon.png",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.1.0/Aura.Presence.AniListSync-1.1.0.zip",
-      "sha256": "d00718c13f27dae8e315198f4838e95c43a1011020ce5bbf86bfe5e9d48b18d1",
-      "size": 24559
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.2.0/Aura.Presence.AniListSync-1.2.0.zip",
+      "sha256": "b9a9c2de610a48cd963b7db5b64fd45b58a9d24263bfe6d0a54992b22bcaffb2",
+      "size": 28124
     },
     {
       "internalName": "Aura.Presence.Apex",
@@ -116,11 +116,11 @@
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.MyAnimeListSync",
       "iconUrl": "plugins/Aura.Presence.MyAnimeListSync/icon.png",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.1.0/Aura.Presence.MyAnimeListSync-1.1.0.zip",
-      "sha256": "ecefab5adbc10bbedeff45652a2e73f8a4424ac75a14b4aac6bf8fee3f17d994",
-      "size": 34868
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.2.0/Aura.Presence.MyAnimeListSync-1.2.0.zip",
+      "sha256": "9800434a734f2a4ecedf4c6cf6cd377872a082dc6f23d56736c2092c0172d1de",
+      "size": 35496
     },
     {
       "internalName": "Aura.Presence.Netflix",
