@@ -169,6 +169,29 @@
       "size": 59586
     },
     {
+      "internalName": "Aura.Presence.SerienStream",
+      "name": "SerienStream",
+      "author": "Aura",
+      "description": "Shows what you watch on SerienStream (s.to) in your browser on your profile.",
+      "category": "Video",
+      "uses": [
+        "The SerienStream tab in your browser, for the series, episode and playback",
+        "serien.domains online, for SerienStream's current addresses",
+        "The series' IMDb link, for the poster and the IMDb id your trackers use"
+      ],
+      "requires": [
+        "browserExtension"
+      ],
+      "showsActivity": true,
+      "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.SerienStream",
+      "iconUrl": "plugins/Aura.Presence.SerienStream/icon.png",
+      "version": "1.0.0",
+      "sdkVersion": "1.4",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.SerienStream-1.0.0/Aura.Presence.SerienStream-1.0.0.zip",
+      "sha256": "e5812074b47518c22a308f78a83de23816d8de756da56adf0bca68ee993928bc",
+      "size": 36980
+    },
+    {
       "internalName": "Aura.Presence.SimklSync",
       "name": "Simkl Sync",
       "author": "Aura",
