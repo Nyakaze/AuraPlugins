@@ -30,7 +30,7 @@
       "uses": [
         "Whether Apex Legends is running",
         "Steam on your PC, for what Apex tells Steam: your mode, map, squads left, score and party size",
-        "The Steam library in Apex's own folder, to ask Steam for that"
+        "The Steam library in Apex's own folder, to ask Steam for that, in a small helper process that runs while Apex does"
       ],
       "processes": [
         "r5apex_dx12",
@@ -40,11 +40,11 @@
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Apex",
       "iconUrl": "plugins/Aura.Presence.Apex/icon.png",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Apex-1.0.0/Aura.Presence.Apex-1.0.0.zip",
-      "sha256": "65eb5e7796eae158630efa5fdc04ce3848afeb69a97c3c5709a582fdcfc193f2",
-      "size": 34773
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Apex-1.0.1/Aura.Presence.Apex-1.0.1.zip",
+      "sha256": "b658f6a06b653f908b8c23e9efa57855473060b76a1f696792ccb6452ba2e3c8",
+      "size": 111434
     },
     {
       "internalName": "Aura.Presence.League",
