@@ -51,6 +51,7 @@ public sealed partial class ApexPlugin : IPresencePlugin
 
     private static readonly string[] Processes = ["r5apex_dx12", "r5apex"];
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    private const int MaxSteamFailures = 3;
 
     private IPluginContext _context = null!;
     private CancellationTokenSource? _lifetime;
@@ -60,7 +61,7 @@ public sealed partial class ApexPlugin : IPresencePlugin
     private MatchClock _clock = new();
     private string? _seen;
     private ApexSteam? _steam;
-    private bool _steamFailed;
+    private int _steamFailures;
     private PresenceActivity? _shown;
 
     public string Id => "apex-legends";
@@ -210,7 +211,11 @@ public sealed partial class ApexPlugin : IPresencePlugin
         {
             try
             {
-                await PollAsync();
+                await PollAsync(token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
             }
             catch (Exception exception)
             {
@@ -229,7 +234,7 @@ public sealed partial class ApexPlugin : IPresencePlugin
         }
     }
 
-    private async Task PollAsync()
+    private async Task PollAsync(CancellationToken token)
     {
         if (!Running())
         {
@@ -238,7 +243,7 @@ public sealed partial class ApexPlugin : IPresencePlugin
 
             _steam?.Dispose();
             _steam = null;
-            _steamFailed = false;
+            _steamFailures = 0;
             _gameStart = null;
             _clock = new MatchClock();
             _seen = null;
@@ -255,7 +260,7 @@ public sealed partial class ApexPlugin : IPresencePlugin
             _context.Log.Info("Apex Legends is running.");
         }
 
-        var values = ReadSteam();
+        var values = await ReadSteamAsync(token);
         var phase = Phase(values);
         _clock.Update(values, now);
 
@@ -267,38 +272,31 @@ public sealed partial class ApexPlugin : IPresencePlugin
             _context.Log.Info($"Apex: {seen}.");
         }
 
-        _context.ReportHealth(values is null && _steamFailed ? PluginHealth.Degraded : PluginHealth.Healthy,
+        _context.ReportHealth(values is null && _steamFailures > 0 ? PluginHealth.Degraded : PluginHealth.Healthy,
             values is not null ? "Showing Apex Legends." :
-            _steamFailed ? "Couldn't read Apex's status from Steam; check the log." :
+            _steamFailures > 0 ? "Couldn't read Apex's status from Steam; check the log." :
             "Showing Apex Legends. Mode and map need the Steam version.");
         await ShowAsync(Card(values, phase == ApexPhase.Match ? _clock.Start : _gameStart.Value, _show));
     }
 
-    private Dictionary<string, string>? ReadSteam()
+    private async Task<Dictionary<string, string>?> ReadSteamAsync(CancellationToken token)
     {
-        if (_steamFailed || ApexSteam.SteamAccount() is null)
+        if (_steamFailures >= MaxSteamFailures || ApexSteam.SteamAccount() is not { } account)
             return null;
 
         try
         {
-            if (_steam is null)
-            {
-                if (ApexSteam.InstallFolder() is not { } folder || !File.Exists(Path.Combine(folder, "steam_api64.dll")))
-                {
-                    _context.Log.Warn("Steam runs Apex Legends, but its folder couldn't be found.");
-                    _steamFailed = true;
-                    return null;
-                }
-
-                _steam = new ApexSteam(folder);
-            }
-
-            return _steam.Read();
+            _steam ??= new ApexSteam(ApexSteam.InstallFolder() ?? throw new DirectoryNotFoundException("Steam has no folder for Apex Legends."), account);
+            var values = await _steam.ReadAsync(token);
+            _steamFailures = 0;
+            return values;
         }
-        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        catch (Exception exception) when (!token.IsCancellationRequested)
         {
-            _context.Log.Warn("Couldn't use Apex's Steam library; showing the plain card until Apex restarts.", exception);
-            _steamFailed = true;
+            _steamFailures++;
+            _context.Log.Warn(_steamFailures < MaxSteamFailures
+                ? "Couldn't read Apex's status from Steam; trying again."
+                : "Couldn't read Apex's status from Steam; showing the plain card until Apex restarts.", exception);
             return null;
         }
     }

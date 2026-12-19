@@ -1,105 +1,83 @@
-using System.Runtime.InteropServices;
-using System.Text;
+using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace Aura.Presence.Apex;
 
-public sealed unsafe class ApexSteam : IDisposable
+public sealed class ApexSteam(string folder, ulong account) : IDisposable
 {
     public const int AppId = 1172470;
 
+    internal const string Marker = "apex-presence";
+
     private const ulong IndividualAccountBase = 76561197960265728;
-    private const string AppIdVariable = "SteamAppId";
     private const string SteamKey = @"HKEY_CURRENT_USER\Software\Valve\Steam";
 
-    private static readonly string[] Keys = ["status", "gamemode", "level", "squadsleft", "steam_player_group_size", "friendlyscore", "enemyscore"];
+    private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(10);
 
-    private readonly nint _library;
-    private readonly delegate* unmanaged<byte> _init;
-    private readonly delegate* unmanaged<void> _shutdown;
-    private readonly delegate* unmanaged<int> _user;
-    private readonly delegate* unmanaged<int, byte*, nint> _interface;
-    private readonly delegate* unmanaged<nint, ulong, byte*, byte*> _presence;
-
-    public ApexSteam(string folder)
-    {
-        _library = NativeLibrary.Load(Path.Combine(folder, "steam_api64.dll"));
-
-        try
-        {
-            _init = (delegate* unmanaged<byte>)NativeLibrary.GetExport(_library, "SteamAPI_Init");
-            _shutdown = (delegate* unmanaged<void>)NativeLibrary.GetExport(_library, "SteamAPI_Shutdown");
-            _user = (delegate* unmanaged<int>)NativeLibrary.GetExport(_library, "SteamAPI_GetHSteamUser");
-            _interface = (delegate* unmanaged<int, byte*, nint>)NativeLibrary.GetExport(_library, "SteamInternal_FindOrCreateUserInterface");
-            _presence = (delegate* unmanaged<nint, ulong, byte*, byte*>)NativeLibrary.GetExport(_library, "SteamAPI_ISteamFriends_GetFriendRichPresence");
-        }
-        catch
-        {
-            NativeLibrary.Free(_library);
-            throw;
-        }
-    }
+    private Process? _helper;
 
     public static string? InstallFolder() =>
         RegistryValue($@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App {AppId}", "InstallLocation") as string;
 
-    public static uint? SteamAccount() =>
+    public static ulong? SteamAccount() =>
         RegistryValue(SteamKey, "RunningAppID") is AppId && RegistryValue($@"{SteamKey}\ActiveProcess", "ActiveUser") is int account and > 0
-            ? (uint)account
+            ? IndividualAccountBase + (uint)account
             : null;
 
     private static object? RegistryValue(string key, string name) =>
         OperatingSystem.IsWindows() ? Registry.GetValue(key, name, null) : null;
 
-    public Dictionary<string, string>? Read()
+    public static Dictionary<string, string>? Parse(string line)
     {
-        if (SteamAccount() is not { } account)
-            return null;
+        var parts = line.Split('\t');
 
-        var previous = Environment.GetEnvironmentVariable(AppIdVariable);
-        bool connected;
+        return parts[0] != Marker ? null : parts.Skip(1)
+            .Select(part => part.Split('=', 2))
+            .Where(pair => pair.Length == 2)
+            .ToDictionary(pair => pair[0], pair => pair[1]);
+    }
 
-        try
-        {
-            Environment.SetEnvironmentVariable(AppIdVariable, AppId.ToString());
-            connected = _init() != 0;
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(AppIdVariable, previous);
-        }
-
-        if (!connected)
-            return null;
+    public async Task<Dictionary<string, string>> ReadAsync(CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(AnswerTimeout);
 
         try
         {
-            nint friends;
+            _helper ??= Start();
+            await _helper.StandardInput.WriteLineAsync().WaitAsync(limit.Token);
+            await _helper.StandardInput.FlushAsync(limit.Token).WaitAsync(limit.Token);
 
-            fixed (byte* version = "SteamFriends017"u8)
-                friends = _interface(_user(), version);
-
-            if (friends == 0)
-                return null;
-
-            var values = new Dictionary<string, string>();
-
-            foreach (var key in Keys)
+            while (await _helper.StandardOutput.ReadLineAsync(limit.Token).AsTask().WaitAsync(limit.Token) is { } line)
             {
-                fixed (byte* name = Encoding.UTF8.GetBytes(key + "\0"))
-                {
-                    if (Marshal.PtrToStringUTF8((nint)_presence(friends, IndividualAccountBase + account, name)) is { Length: > 0 } value)
-                        values[key] = value;
-                }
+                if (Parse(line) is { } values)
+                    return values;
             }
 
-            return values;
+            await _helper.WaitForExitAsync(limit.Token);
+            throw new IOException($"The Steam helper ended with code {_helper.ExitCode}.");
         }
-        finally
+        catch
         {
-            _shutdown();
+            Dispose();
+            throw;
         }
     }
 
-    public void Dispose() => NativeLibrary.Free(_library);
+    public void Dispose()
+    {
+        _helper?.Kill();
+        _helper?.Dispose();
+        _helper = null;
+    }
+
+    private Process Start() => Process.Start(new ProcessStartInfo(Path.ChangeExtension(typeof(ApexSteam).Assembly.Location, ".exe"))
+    {
+        ArgumentList = { folder, account.ToString() },
+        Environment = { ["SteamAppId"] = AppId.ToString() },
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        CreateNoWindow = true,
+        UseShellExecute = false
+    })!;
 }

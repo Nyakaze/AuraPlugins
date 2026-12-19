@@ -6,7 +6,7 @@
   "uses": [
     "Whether Apex Legends is running",
     "Steam on your PC, for what Apex tells Steam: your mode, map, squads left, score and party size",
-    "The Steam library in Apex's own folder, to ask Steam for that"
+    "The Steam library in Apex's own folder, to ask Steam for that, in a small helper process that runs while Apex does"
   ],
   "processes": ["r5apex_dx12", "r5apex"],
   "stepAside": true,

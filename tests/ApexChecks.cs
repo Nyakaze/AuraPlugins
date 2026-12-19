@@ -86,13 +86,24 @@ Check(clock.Start == start.AddMinutes(10), "the lobby starts its own time");
 clock.Update(Squads(20), start.AddMinutes(11));
 Check(clock.Start == start.AddMinutes(11), "a match after the lobby starts when it is seen");
 
-if (ApexSteam.SteamAccount() is not null && ApexSteam.InstallFolder() is { } folder)
+Check(ApexSteam.Parse("Setting breakpad minidump AppID = 1172470") is null, "Steam's own output isn't an answer");
+Check(ApexSteam.Parse("apex-presence") is { Count: 0 }, "an empty answer is no status, not a failure");
+Check(ApexSteam.Parse("apex-presence\tstatus=#PL_TRAINING\tlevel=a=b") is { Count: 2 } parsed && parsed["status"] == "#PL_TRAINING" && parsed["level"] == "a=b", "an answer becomes the card's values");
+
+using (var broken = new ApexSteam(Path.Combine(Path.GetTempPath(), "no-apex-here"), 1))
 {
-    using var steam = new ApexSteam(folder);
-    var first = steam.Read();
-    var second = steam.Read();
-    Check(first is not null && second is not null, "Steam answers for Apex, twice in a row");
-    Check(!first!.ContainsKey("nucleusId") && !first.ContainsKey("steam_player_group"), "only the card's keys are read");
+    var failure = await Record(() => broken.ReadAsync(CancellationToken.None));
+    Check(failure is IOException { Message: var message } && message.Contains("ended with code"), $"a helper that can't reach Steam ends and says so, got {failure}");
+}
+
+if (ApexSteam.SteamAccount() is { } account && ApexSteam.InstallFolder() is { } folder)
+{
+    using var steam = new ApexSteam(folder, account);
+    var first = await steam.ReadAsync(CancellationToken.None);
+    await steam.ReadAsync(CancellationToken.None);
+    Check(!System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>().Any(module => module.ModuleName.StartsWith("steam", StringComparison.OrdinalIgnoreCase)),
+        "Steam's library stays out of this process, so Steam never takes Aura for Apex");
+    Check(!first.ContainsKey("nucleusId") && !first.ContainsKey("steam_player_group"), "only the card's keys are read");
     var live = ApexPlugin.Card(first, start, all);
     Console.WriteLine($"Live Steam read: {live.Details} | {live.State} | party {live.Party?.Size}");
 }
@@ -102,6 +113,19 @@ else
 }
 
 Console.WriteLine("All Apex checks passed.");
+
+static async Task<Exception?> Record(Func<Task> action)
+{
+    try
+    {
+        await action();
+        return null;
+    }
+    catch (Exception exception)
+    {
+        return exception;
+    }
+}
 
 static void Check(bool condition, string what)
 {
