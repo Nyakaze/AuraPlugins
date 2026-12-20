@@ -10,16 +10,17 @@
       "category": "Tracking",
       "uses": [
         "What your video plugins report as playing",
-        "Your AniList account, after you sign in with your own AniList app"
+        "Your AniList account, after you sign in with your own AniList app",
+        "Your AniList list, which Aura's Watchlist shows and changes when you tell it to"
       ],
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.AniListSync",
       "iconUrl": "plugins/Aura.Presence.AniListSync/icon.png",
-      "version": "1.2.0",
-      "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.2.0/Aura.Presence.AniListSync-1.2.0.zip",
-      "sha256": "b9a9c2de610a48cd963b7db5b64fd45b58a9d24263bfe6d0a54992b22bcaffb2",
-      "size": 28124
+      "version": "1.3.0",
+      "sdkVersion": "1.5",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.3.0/Aura.Presence.AniListSync-1.3.0.zip",
+      "sha256": "13bfa16509d1094b288fbb62a7b0605b9b6f00f3bebab6349a34a76a3223faef",
+      "size": 41580
     },
     {
       "internalName": "Aura.Presence.Apex",
@@ -111,16 +112,17 @@
       "uses": [
         "What your video plugins report as playing",
         "Your MyAnimeList account, after you sign in with your own MyAnimeList client",
-        "Port 47301 on this PC, only while you sign in"
+        "Port 47301 on this PC, only while you sign in",
+        "Your MyAnimeList list, which Aura's Watchlist shows and changes when you tell it to"
       ],
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.MyAnimeListSync",
       "iconUrl": "plugins/Aura.Presence.MyAnimeListSync/icon.png",
-      "version": "1.2.0",
-      "sdkVersion": "1.4",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.2.0/Aura.Presence.MyAnimeListSync-1.2.0.zip",
-      "sha256": "9800434a734f2a4ecedf4c6cf6cd377872a082dc6f23d56736c2092c0172d1de",
-      "size": 35496
+      "version": "1.3.0",
+      "sdkVersion": "1.5",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.3.0/Aura.Presence.MyAnimeListSync-1.3.0.zip",
+      "sha256": "502e2a72b32f761a462cf0a9532f9f286583271f8ffd589d7d59b8607df5e234",
+      "size": 49902
     },
     {
       "internalName": "Aura.Presence.Netflix",
@@ -199,16 +201,17 @@
       "category": "Tracking",
       "uses": [
         "What your video plugins report as playing",
-        "Your Simkl account, after you sign in with your own Simkl app"
+        "Your Simkl account, after you sign in with your own Simkl app",
+        "Your Simkl list, which Aura's Watchlist shows and changes when you tell it to"
       ],
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.SimklSync",
       "iconUrl": "plugins/Aura.Presence.SimklSync/icon.png",
-      "version": "1.0.0",
-      "sdkVersion": "1.2",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.SimklSync-1.0.0/Aura.Presence.SimklSync-1.0.0.zip",
-      "sha256": "f32028d9ae446209ec8eab31627286b57b666f2180b42527491a6f040e92b464",
-      "size": 32718
+      "version": "1.3.0",
+      "sdkVersion": "1.5",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.SimklSync-1.3.0/Aura.Presence.SimklSync-1.3.0.zip",
+      "sha256": "948796e92e3f01f7bacd85cde94f68ecabc19af5de64d31029f60cbe796e93e0",
+      "size": 53478
     },
     {
       "internalName": "Aura.Presence.Stremio",
