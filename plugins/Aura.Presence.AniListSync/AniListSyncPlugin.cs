@@ -2,12 +2,13 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Aura.Presence.Sdk;
 using Aura.Presence.Services.AniList;
 
 namespace Aura.Presence.AniListSync;
 
-public sealed class AniListSyncPlugin : IPresencePlugin
+public sealed partial class AniListSyncPlugin(HttpClient http) : IPresencePlugin
 {
     public const string ClientIdSetting = "clientId";
     public const string TokenSetting = "accessToken";
@@ -19,7 +20,7 @@ public sealed class AniListSyncPlugin : IPresencePlugin
 
     private static readonly Uri DeveloperPage = new("https://anilist.co/settings/developer");
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly HttpClient _http = http;
     private IPluginContext _context = null!;
     private CancellationTokenSource? _lifetime;
     private AniListClient _lookup = null!;
@@ -27,11 +28,16 @@ public sealed class AniListSyncPlugin : IPresencePlugin
     private AniListRepeat _repeat = null!;
     private WatchTracker _tracker = null!;
     private IDisposable? _subscription;
+    private IDisposable? _site;
     private int _threshold;
     private bool _addToList;
     private bool _countRewatches;
     private volatile string? _accountName;
     private string? _watching;
+
+    public AniListSyncPlugin() : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
+    {
+    }
 
     public string Id => "anilist-sync";
 
@@ -96,6 +102,7 @@ public sealed class AniListSyncPlugin : IPresencePlugin
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var lifetime = _lifetime.Token;
         context.ReportHealth(PluginHealth.Healthy, $"Marks episodes as watched at {_threshold} %.");
+        _site = context.Watchlist.Register(new AniListSite(_account, _repeat, ResolveAsync, _threshold));
         _subscription = context.Media.Subscribe(update => OnMediaAsync(update, lifetime));
         _ = Task.Run(() => CheckSignInAsync(lifetime));
 
@@ -105,6 +112,7 @@ public sealed class AniListSyncPlugin : IPresencePlugin
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _subscription?.Dispose();
+        _site?.Dispose();
 
         if (_lifetime is not null)
             await _lifetime.CancelAsync();
@@ -139,9 +147,17 @@ public sealed class AniListSyncPlugin : IPresencePlugin
         return entry.Episodes <= episode ? ("COMPLETED", rewatching) : (rewatching ? "REPEATING" : "CURRENT", false);
     }
 
+    public static string SearchFor(string title, int? season) => season is > 1 ? $"{WithoutSeason(title, season)} Season {season}" : title;
+
+    private static string WithoutSeason(string title, int? season) =>
+        SeasonEnding().Match(title) is { Success: true, Index: > 0 } ending && int.Parse(ending.Groups["number"].Value) == season ? title[..ending.Index] : title;
+
+    [GeneratedRegex(@"[\s:,\-–(]*(?:season\s*(?<number>\d{1,2})|(?<number>\d{1,2})(?:st|nd|rd|th)\s+season)\)?\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex SeasonEnding();
+
     private static bool TitleMatches(string title, int? season, string? candidate, bool strict)
     {
-        var wanted = Normalize(title);
+        var wanted = Normalize(season is > 1 ? WithoutSeason(title, season) : title);
         var found = Normalize(candidate);
 
         if (wanted.Length == 0 || found.Length == 0)
@@ -206,18 +222,21 @@ public sealed class AniListSyncPlugin : IPresencePlugin
             if (await ResolveAsync(media, token) is not { } id)
             {
                 _context.Log.Info($"No AniList match for {label}; not syncing it.");
+                Report(SyncOutcome.NoMatch);
                 return;
             }
 
-            if (await _account.MediaAsync(id, token) is not { } entry)
+            if (await _account.FindAsync(id, token) is not { Entry: var entry } listed)
             {
                 _context.Log.Info($"AniList has no anime {id} for {label}; not syncing it.");
+                Report(SyncOutcome.NoMatch);
                 return;
             }
 
             if (StatusFor(episode, entry, _addToList, _countRewatches) is not var (status, finishesRewatch))
             {
                 _context.Log.Info($"Skipped {label} on {entry.Title} ({id}): {entry.Status ?? "not on your list"}, progress {entry.Progress?.ToString() ?? "none"} of {entry.Episodes?.ToString() ?? "?"}.");
+                Report(entry.Progress >= episode ? SyncOutcome.AlreadyThere : SyncOutcome.Skipped, entry.Status is null ? null : listed);
                 return;
             }
 
@@ -232,6 +251,7 @@ public sealed class AniListSyncPlugin : IPresencePlugin
                 _context.Log.Info($"Marked {entry.Title} ({id}) episode {episode} as watched, status {status}, from {label}.");
             }
 
+            Report(SyncOutcome.Synced, listed.With(episode, status));
             _context.ReportHealth(PluginHealth.Healthy, $"Marked {entry.Title} episode {episode} as watched.");
         }
         catch (Exception) when (token.IsCancellationRequested)
@@ -240,37 +260,46 @@ public sealed class AniListSyncPlugin : IPresencePlugin
         catch (AniListException exception) when (exception.Unauthorized)
         {
             SignInRejected(exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or AniListException { Transient: true })
         {
             _tracker.Release(key);
             _context.Log.Warn($"Couldn't reach AniList for {label}; trying again on the next update.", exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
             _context.ReportHealth(PluginHealth.Degraded, "Couldn't reach AniList; trying again.");
         }
         catch (Exception exception)
         {
             _context.Log.Error($"Syncing {label} failed.", exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
             _context.ReportHealth(PluginHealth.Degraded, "Couldn't sync the last episode; check the log.");
         }
+
+        void Report(SyncOutcome outcome, AniListListed? listed = null, string? message = null) =>
+            _context.Watchlist.Report(new SyncReport(media, outcome, listed is null ? null : AniListSite.EntryOf(listed), message));
     }
 
     private async Task<int?> ResolveAsync(NowPlaying media, CancellationToken token)
     {
+        if (int.TryParse(_context.Watchlist.PickFor(media), out var picked))
+            return picked;
+
         if (media.Ids.TryGetValue(MediaIdKeys.AniList, out var aniList) && int.TryParse(aniList, out var aniListId))
             return aniListId;
 
         if (media.Ids.TryGetValue(MediaIdKeys.MyAnimeList, out var mal) && int.TryParse(mal, out var malId))
             return (await _lookup.FindByMalIdAsync(malId, token))?.Id;
 
-        var search = media.Season is > 1 ? $"{media.Title} Season {media.Season}" : media.Title;
         var strict = !media.IsAnime;
 
-        return (await _lookup.FindAnimeAsync(search, candidate => Accepts(media.Title, media.Season, candidate, strict), token))?.Id;
+        return (await _lookup.FindAnimeAsync(SearchFor(media.Title, media.Season), candidate => Accepts(media.Title, media.Season, candidate, strict), token))?.Id;
     }
 
     private void SignInRejected(Exception exception)
     {
         _subscription?.Dispose();
+        _site?.Dispose();
         _context.Log.Warn("AniList rejected the access token.", exception);
         _context.ReportHealth(PluginHealth.Failed, "AniList rejected the sign-in; sign in again.");
     }
