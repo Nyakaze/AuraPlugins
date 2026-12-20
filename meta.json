@@ -16,11 +16,11 @@
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.AniListSync",
       "iconUrl": "plugins/Aura.Presence.AniListSync/icon.png",
-      "version": "1.3.0",
-      "sdkVersion": "1.5",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.3.0/Aura.Presence.AniListSync-1.3.0.zip",
-      "sha256": "13bfa16509d1094b288fbb62a7b0605b9b6f00f3bebab6349a34a76a3223faef",
-      "size": 41580
+      "version": "1.4.0",
+      "sdkVersion": "1.6",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.AniListSync-1.4.0/Aura.Presence.AniListSync-1.4.0.zip",
+      "sha256": "626b74cf108741955f6100be6fbd5e3fb90bda88bf46cad84b8e4a2777ae60f3",
+      "size": 44039
     },
     {
       "internalName": "Aura.Presence.Apex",
@@ -118,11 +118,11 @@
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.MyAnimeListSync",
       "iconUrl": "plugins/Aura.Presence.MyAnimeListSync/icon.png",
-      "version": "1.3.0",
-      "sdkVersion": "1.5",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.3.0/Aura.Presence.MyAnimeListSync-1.3.0.zip",
-      "sha256": "502e2a72b32f761a462cf0a9532f9f286583271f8ffd589d7d59b8607df5e234",
-      "size": 49902
+      "version": "1.4.0",
+      "sdkVersion": "1.6",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.MyAnimeListSync-1.4.0/Aura.Presence.MyAnimeListSync-1.4.0.zip",
+      "sha256": "ca9bfefe6049c357c8cb873fd1f7f405a9a8d87841905adcf9a0015c7f94479e",
+      "size": 50192
     },
     {
       "internalName": "Aura.Presence.Netflix",
@@ -207,11 +207,11 @@
       "showsActivity": false,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.SimklSync",
       "iconUrl": "plugins/Aura.Presence.SimklSync/icon.png",
-      "version": "1.3.0",
-      "sdkVersion": "1.5",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.SimklSync-1.3.0/Aura.Presence.SimklSync-1.3.0.zip",
-      "sha256": "948796e92e3f01f7bacd85cde94f68ecabc19af5de64d31029f60cbe796e93e0",
-      "size": 53478
+      "version": "1.4.0",
+      "sdkVersion": "1.6",
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.SimklSync-1.4.0/Aura.Presence.SimklSync-1.4.0.zip",
+      "sha256": "6563965ef118652636399d8c485fb4ddf420de4352a720e01d428218e50085c3",
+      "size": 56544
     },
     {
       "internalName": "Aura.Presence.Stremio",
