@@ -144,6 +144,22 @@ public sealed partial class SimklSite(SimklClient client, string folder, int per
         };
     }
 
+    public async Task<IReadOnlyList<PastWatch>> PastAsync(DateTimeOffset? since, CancellationToken cancellationToken)
+    {
+        if (DateOf(await client.ActivitiesAsync(cancellationToken), "all") is not { } changed || changed <= since)
+            return [];
+
+        if (since is { } from)
+            return DatesIn(await client.ChangedDatesAsync(from.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), cancellationToken));
+
+        List<PastWatch> dates = [];
+
+        foreach (var (bucket, _) in Kinds)
+            dates.AddRange(DatesIn(await client.AllDatesAsync(bucket, cancellationToken)));
+
+        return dates;
+    }
+
     public SiteEntry Picked(string id, NowPlaying media) =>
         Known()?.Entries.FirstOrDefault(entry => entry.Id == id) ??
         new SiteEntry { Id = id, Title = media.Title, Url = Home, Kind = media.Kind, IsAnime = IsAnime(media) };
@@ -227,6 +243,27 @@ public sealed partial class SimklSite(SimklClient client, string folder, int per
         where items.ValueKind is JsonValueKind.Array
         from item in items.EnumerateArray()
         select (kind.Bucket, item, Child(item, "show") is { ValueKind: JsonValueKind.Object } show ? show : Child(item, "movie"));
+
+    private static List<PastWatch> DatesIn(JsonElement answer) =>
+        [.. Items(answer).SelectMany(item => DatesOf(item.Bucket == "anime", item.Item, IdOf(item.Media)))];
+
+    private static IReadOnlyList<PastWatch> DatesOf(bool anime, JsonElement item, string id)
+    {
+        List<PastWatch> episodes =
+        [
+            .. from season in List(item, "seasons")
+               from episode in List(season, "episodes")
+               let number = Number(episode, "number")
+               let at = DateOf(episode, "watched_at")
+               where number is not null && at is not null
+               select new PastWatch(id, new EpisodeRef(anime && Number(season, "number") is not 0 ? null : Number(season, "number"), number.Value), at.Value)
+        ];
+
+        return episodes.Count == 0 && Text(item, "status") == "completed" && DateOf(item, "last_watched_at") is { } last ? [new PastWatch(id, null, last)] : episodes;
+    }
+
+    private static IEnumerable<JsonElement> List(JsonElement element, string name) =>
+        Child(element, name) is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
 
     private static SiteEntry ListedEntry(string bucket, JsonElement item, JsonElement media)
     {

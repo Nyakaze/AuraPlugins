@@ -104,6 +104,9 @@ Check(list.Select(entry => entry.Status).SequenceEqual([WatchStatus.Watching, Wa
 Check(list[0] is { Id: "1", Title: "Sword", Episodes: 12, Year: 2023, IsAnime: true, PosterUrl: "https://example.com/1.jpg", Url.AbsoluteUri: "https://myanimelist.net/anime/1", ChangedAt: not null } && list[0].Ids[MediaIdKeys.MyAnimeList] == "1", "titles, posters, links and ids are read");
 Check(list[1].Episodes is null && list[2].Kind == MediaKind.Movie, "an unknown total and a movie are read");
 
+web.When["users/@me/animelist"] = $$$"""{"data":[{{{Listed(Node(1, "Sword"), "completed", "\"finish_date\":\"2021-03-03\"")}}},{{{Listed(Node(2, "Bow"), "completed", "\"finish_date\":\"2021\"")}}},{{{Listed(Node(3, "Axe"), "dropped", "\"finish_date\":\"2021-03-03\"")}}},{{{Listed(Node(4, "Spear"), "completed", "\"finish_date\":null")}}}],"paging":{} }""";
+Check((await site.ReadAsync(CancellationToken.None)).Select(entry => entry.FinishedOn).SequenceEqual([new DateOnly(2021, 3, 3), null, null, null]) && web.Requests[^1].Contains("finish_date"), "a whole finish date of a finished anime is read");
+
 web.When["users/@me/animelist"] = """{"data":[],"paging":{"next":"https://example.com/v2/users/@me/animelist"} }""";
 web.Requests.Clear();
 var rejected = false;

@@ -55,7 +55,8 @@ public sealed class MyAnimeListSite(MyAnimeListAccount account, Func<NowPlaying,
             Status = IsRewatch(anime) ? WatchStatus.Watching : StatusOf(anime.Status),
             Progress = anime.Watched ?? 0,
             Episodes = anime.Episodes,
-            ChangedAt = anime.ChangedAt
+            ChangedAt = anime.ChangedAt,
+            FinishedOn = anime.Status == "completed" ? anime.FinishedOn : null
         };
     }
 

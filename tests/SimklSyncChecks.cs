@@ -147,6 +147,24 @@ Check(SimklSite.Match(list, episode with { Ids = new Dictionary<string, string> 
 Check(list[4] is { Kind: MediaKind.Movie, Episodes: null, LastWatched: null, Url.AbsolutePath: "/movies/31" }, "a movie has no episodes");
 
 simkl.Clear();
+string Seen(string kind, int id, string status, string more) => $$$"""{"status":"{{{status}}}","last_watched_at":"2022-01-02T19:00:00Z",{{{more}}}"{{{kind}}}":{"title":"x","ids":{"simkl":{{{id}}} } } }""";
+string Seasons(int season, string episodes) => $"\"seasons\":[{{\"number\":{season},\"episodes\":[{episodes}]}}],";
+Answer(Moved(Saved));
+Answer($$$"""{"shows":[{{{Seen("show", 11, "watching", Seasons(2, """{"number":1,"watched_at":"2021-03-01T19:00:00Z"},{"number":2,"watched_at":null},{"number":3}"""))}}},{{{Seen("show", 12, "completed", "")}}},{{{Seen("show", 13, "hold", "")}}}]}""");
+Answer($$$"""{"anime":[{{{Seen("show", 21, "hold", Seasons(1, """{"number":4,"watched_at":"2021-03-02T19:00:00Z"}"""))}}}]}""");
+Answer($$$"""{"movies":[{{{Seen("movie", 31, "completed", "")}}},{{{Seen("movie", 32, "plantowatch", "")}}}]}""");
+var past = await site.PastAsync(null, CancellationToken.None);
+Check(past.Select(watch => $"{watch.EntryId}:{watch.Episode?.Season}:{watch.Episode?.Number}:{watch.At:yyyy-MM-dd}").SequenceEqual(["11:2:1:2021-03-01", "12:::2022-01-02", "21::4:2021-03-02", "31:::2022-01-02"]), "old watch dates are read: episodes, finished shows and movies");
+Check(simkl.Requests.Count == 4 && simkl.Queries.Skip(1).All(query => query.Contains("extended=full") && query.Contains("episode_watched_at=yes") && query.Contains("include_all_episodes=original")), "with the date of every episode the user marked");
+simkl.Clear();
+Answer(Moved(Saved));
+Check((await site.PastAsync(DateTimeOffset.Parse(Saved), CancellationToken.None)).Count == 0 && simkl.Requests.Count == 1, "nothing changed, no dates loaded");
+simkl.Clear();
+Answer(Moved(Saved));
+Answer("{}");
+Check((await site.PastAsync(DateTimeOffset.Parse("2026-12-18T10:00:00Z"), CancellationToken.None)).Count == 0 && simkl.Queries[^1].Contains("date_from=2026-12-18T10%3A00%3A00Z") && simkl.Queries[^1].Contains("episode_watched_at=yes"), "later only what changed");
+
+simkl.Clear();
 site = new SimklSite(new SimklClient(new HttpClient(simkl), "abc123", new SimklTokens("at", "rt"), saved.Add), folder, 85);
 Answer(Moved(Saved));
 Check((await site.ReadAsync(CancellationToken.None)).Count == 5 && simkl.Requests.Single().StartsWith("GET /sync/activities", StringComparison.Ordinal), "nothing changed, nothing loaded");

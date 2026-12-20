@@ -4,9 +4,11 @@ using Aura.Presence.Services.AniList;
 
 namespace Aura.Presence.AniListSync;
 
-public sealed class AniListSite(AniListAccount account, AniListRepeat repeat, Func<NowPlaying, CancellationToken, Task<int?>> resolve, int percent) : IWatchSite
+public sealed class AniListSite(AniListAccount account, AniListRepeat repeat, Func<NowPlaying, CancellationToken, Task<int?>> resolve, int percent, TimeSpan? betweenPages = null) : IWatchSite
 {
     private const string Rewatching = "REPEATING";
+
+    private static readonly TimeSpan BetweenPages = TimeSpan.FromSeconds(3);
 
     private int? _userId;
 
@@ -54,6 +56,13 @@ public sealed class AniListSite(AniListAccount account, AniListRepeat repeat, Fu
         return EntryOf(current.With(savedAt, savedAs));
     }
 
+    public async Task<IReadOnlyList<PastWatch>> PastAsync(DateTimeOffset? since, CancellationToken cancellationToken)
+    {
+        _userId ??= (await account.ViewerAsync(cancellationToken)).Id;
+
+        return [.. (await account.ActivitiesAsync(_userId.Value, since, betweenPages ?? BetweenPages, cancellationToken)).SelectMany(WatchesOf)];
+    }
+
     public static SiteEntry EntryOf(AniListListed listed)
     {
         var id = listed.Entry.MediaId.ToString(CultureInfo.InvariantCulture);
@@ -76,8 +85,26 @@ public sealed class AniListSite(AniListAccount account, AniListRepeat repeat, Fu
             Status = StatusOf(listed.Entry.Status),
             Progress = listed.Entry.Progress ?? 0,
             Episodes = listed.Entry.Episodes,
-            ChangedAt = listed.ChangedAt
+            ChangedAt = listed.ChangedAt,
+            FinishedOn = listed.Entry.Status is "COMPLETED" or Rewatching ? listed.FinishedOn : null
         };
+    }
+
+    private static IEnumerable<PastWatch> WatchesOf(AniListActivity activity)
+    {
+        var id = activity.MediaId.ToString(CultureInfo.InvariantCulture);
+
+        if (activity.Status is "completed" or "rewatched")
+            return [new PastWatch(id, null, activity.At)];
+
+        if (activity.Status is not ("watched episode" or "rewatched episode"))
+            return [];
+
+        var numbers = (activity.Progress ?? "").Split('-', StringSplitOptions.TrimEntries)
+            .Select(text => int.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : 0).ToList();
+
+        return numbers[0] < 1 || numbers[^1] < numbers[0] ? []
+            : Enumerable.Range(numbers[0], numbers[^1] - numbers[0] + 1).Select(number => new PastWatch(id, new EpisodeRef(null, number), activity.At));
     }
 
     private static WatchStatus? StatusOf(string? status) => status switch

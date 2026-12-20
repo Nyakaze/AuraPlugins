@@ -33,6 +33,7 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
     public static readonly Uri PinPage = new("https://simkl.com/pin");
 
     private const string Api = "https://api.simkl.com/";
+    private const string EpisodeDates = "extended=full&episode_watched_at=yes&include_all_episodes=original";
     private const string AppName = "aura";
     private const string DeviceGrant = "urn:ietf:params:oauth:grant-type:device_code";
 
@@ -102,6 +103,11 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
 
     public Task<JsonElement> ChangedItemsAsync(string since, CancellationToken cancellationToken) =>
         GetAsync($"sync/all-items?date_from={Uri.EscapeDataString(since)}", cancellationToken);
+
+    public Task<JsonElement> AllDatesAsync(string kind, CancellationToken cancellationToken) => GetAsync($"sync/all-items/{kind}?{EpisodeDates}", cancellationToken);
+
+    public Task<JsonElement> ChangedDatesAsync(string since, CancellationToken cancellationToken) =>
+        GetAsync($"sync/all-items?{EpisodeDates}&date_from={Uri.EscapeDataString(since)}", cancellationToken);
 
     public Task<JsonElement> ItemIdsAsync(CancellationToken cancellationToken) => GetAsync("sync/all-items?extended=simkl_ids_only", cancellationToken);
 

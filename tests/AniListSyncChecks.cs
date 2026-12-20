@@ -109,6 +109,24 @@ Check(list[0] is { Progress: 3, Episodes: 12, Year: 2023, IsAnime: true, Kind: M
 Check(list[4].Kind == MediaKind.Movie && list[5] is { Title: "One Piece", Episodes: null, PosterUrl: "https://example.com/21.jpg", Url.AbsoluteUri: "https://anilist.co/anime/21" }, "titles, posters and links are read");
 Check(web.Bodies[1].Contains("\"chunk\":1") && web.Bodies[2].Contains("\"chunk\":2") && web.Bodies[1].Contains("\"userId\":7"), "the chunks are asked for one by one");
 
+web.Answers.Enqueue(Chunk(false, $"{Listed(Media(1), "COMPLETED", 12).Replace("\"media\"", "\"completedAt\":{\"year\":2021,\"month\":5,\"day\":1},\"media\"")},{Listed(Media(2), "COMPLETED", 12).Replace("\"media\"", "\"completedAt\":{\"year\":2021,\"month\":null,\"day\":null},\"media\"")}"));
+Check((await site.ReadAsync(CancellationToken.None)).Select(entry => entry.FinishedOn).SequenceEqual([new DateOnly(2021, 5, 1), null]) && web.Bodies[^1].Contains("completedAt"), "a whole finish date is read");
+
+string Activity(int id, string status, string? progress, int at) => $$$"""{"id":{{{id}}},"status":"{{{status}}}","progress":{{{(progress is null ? "null" : $"\"{progress}\"")}}},"createdAt":{{{at}}},"media":{"id":1} }""";
+string Feed(bool more, params string[] activities) => $$$"""{"data":{"Page":{"pageInfo":{"hasNextPage":{{{(more ? "true" : "false")}}} },"activities":[{{{string.Join(',', activities)}}}] } } }""";
+var pastSite = new AniListSite(new AniListAccount(new HttpClient(web), "token"), new AniListRepeat(new HttpClient(web), "token"), (_, _) => Task.FromResult<int?>(null), 85, TimeSpan.Zero);
+web.Bodies.Clear();
+web.Answers.Enqueue("""{"data":{"Viewer":{"id":7,"name":"zoe"}}}""");
+web.Answers.Enqueue(Feed(true, Activity(9, "completed", null, 1600000900), "{}", Activity(8, "watched episode", "3 - 5", 1600000800)));
+web.Answers.Enqueue("""{"errors":[{"message":"Too Many Requests.","status":429}]}""");
+web.Answers.Enqueue(Feed(true, Activity(8, "watched episode", "3 - 5", 1600000800), Activity(7, "plans to watch", null, 1600000700), Activity(6, "rewatched episode", "2", 1600000600)));
+web.Answers.Enqueue(Feed(false, Activity(5, "dropped", "2", 1600000500), Activity(4, "watched episode", "1", 1600000400)));
+var past = await pastSite.PastAsync(null, CancellationToken.None);
+Check(past.Select(watch => $"{watch.EntryId}:{watch.Episode?.Number}:{watch.At.ToUnixTimeSeconds() % 1000}").SequenceEqual(["1::900", "1:3:800", "1:4:800", "1:5:800", "1:2:600", "1:1:400"]), "old activity gives each episode its date, once, and waits when AniList asks to");
+Check(web.Bodies[2].Contains("\"before\":1600000801") && web.Bodies[^1].Contains("\"before\":1600000601") && web.Bodies[1].Contains("\"after\":0") && web.Bodies[1].Contains("\"userId\":7"), "it goes back page by page");
+web.Answers.Enqueue(Feed(true));
+Check((await pastSite.PastAsync(DateTimeOffset.FromUnixTimeSeconds(1600000000), CancellationToken.None)).Count == 0 && web.Bodies[^1].Contains("\"after\":1600000000"), "later reads ask only for what is new");
+
 string OnList(string media, string status, int progress) => $$$"""{"data":{"Media":{{{media[..^1]}}},"mediaListEntry":{"progress":{{{progress}}},"status":"{{{status}}}","updatedAt":1766000000} } } }""";
 string SavedAs(string status, int progress) => $$$"""{"data":{"SaveMediaListEntry":{"progress":{{{progress}}},"status":"{{{status}}}"} } }""";
 web.Answers.Enqueue(OnList(Media(1), "CURRENT", 3));

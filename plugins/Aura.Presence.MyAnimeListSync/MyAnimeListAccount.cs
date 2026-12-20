@@ -15,14 +15,15 @@ public sealed class MalException(string message, int status) : Exception(message
 }
 
 public sealed record MalAnime(int Id, string Title, string? English, int? Episodes = null, int? Watched = null, string? Status = null,
-    bool Rewatching = false, int Rewatched = 0, string? MediaType = null, int? Year = null, string? PosterUrl = null, DateTimeOffset? ChangedAt = null);
+    bool Rewatching = false, int Rewatched = 0, string? MediaType = null, int? Year = null, string? PosterUrl = null, DateTimeOffset? ChangedAt = null,
+    DateOnly? FinishedOn = null);
 
 public sealed record MalTokens(string Access, string Refresh);
 
 public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalTokens tokens, Action<MalTokens> saved)
 {
     private const string NodeFields = "alternative_titles,num_episodes,media_type,main_picture,start_season";
-    private const string StatusFields = "{status,num_episodes_watched,is_rewatching,num_times_rewatched,updated_at}";
+    private const string StatusFields = "{status,num_episodes_watched,is_rewatching,num_times_rewatched,updated_at,finish_date}";
     private const string AnimeFields = $"{NodeFields},my_list_status{StatusFields}";
 
     private static readonly Uri Api = new("https://api.myanimelist.net/v2/");
@@ -130,7 +131,8 @@ public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalToke
             Text(node, "media_type"),
             Number(Child(node, "start_season"), "year"),
             Text(Child(node, "main_picture"), "medium"),
-            DateTimeOffset.TryParse(Text(listed, "updated_at"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var changed) ? changed : null);
+            DateTimeOffset.TryParse(Text(listed, "updated_at"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var changed) ? changed : null,
+            DateOnly.TryParseExact(Text(listed, "finish_date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var finished) ? finished : null);
 
     private static int? WatchedIn(JsonElement listed) => Number(listed, "num_episodes_watched") ?? Number(listed, "num_watched_episodes");
 
