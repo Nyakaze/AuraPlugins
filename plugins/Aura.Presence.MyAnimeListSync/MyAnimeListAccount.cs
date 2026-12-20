@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -14,13 +15,15 @@ public sealed class MalException(string message, int status) : Exception(message
 }
 
 public sealed record MalAnime(int Id, string Title, string? English, int? Episodes = null, int? Watched = null, string? Status = null,
-    bool Rewatching = false, int Rewatched = 0);
+    bool Rewatching = false, int Rewatched = 0, string? MediaType = null, int? Year = null, string? PosterUrl = null, DateTimeOffset? ChangedAt = null);
 
 public sealed record MalTokens(string Access, string Refresh);
 
 public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalTokens tokens, Action<MalTokens> saved)
 {
-    private const string AnimeFields = "alternative_titles,num_episodes,my_list_status{status,num_episodes_watched,is_rewatching,num_times_rewatched}";
+    private const string NodeFields = "alternative_titles,num_episodes,media_type,main_picture,start_season";
+    private const string StatusFields = "{status,num_episodes_watched,is_rewatching,num_times_rewatched,updated_at}";
+    private const string AnimeFields = $"{NodeFields},my_list_status{StatusFields}";
 
     private static readonly Uri Api = new("https://api.myanimelist.net/v2/");
     private static readonly Uri TokenEndpoint = new("https://myanimelist.net/v1/oauth2/token");
@@ -46,9 +49,29 @@ public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalToke
     public async Task<IReadOnlyList<MalAnime>> SearchAsync(string search, CancellationToken cancellationToken = default)
     {
         var query = Uri.EscapeDataString(search[..Math.Min(search.Length, 64)]);
-        var found = await SendAsync(HttpMethod.Get, $"anime?q={query}&limit=10&nsfw=true&fields=alternative_titles", null, cancellationToken);
+        var found = await SendAsync(HttpMethod.Get, $"anime?q={query}&limit=10&nsfw=true&fields={AnimeFields}", null, cancellationToken);
 
         return [.. found.GetProperty("data").EnumerateArray().Select(item => ToAnime(item.GetProperty("node")))];
+    }
+
+    public async Task<IReadOnlyList<MalAnime>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        var found = new List<MalAnime>();
+        var page = $"users/@me/animelist?fields=list_status{StatusFields},{NodeFields}&limit=1000&nsfw=true";
+
+        while (true)
+        {
+            var answer = await SendAsync(HttpMethod.Get, page, null, cancellationToken);
+            found.AddRange(answer.GetProperty("data").EnumerateArray().Select(item => ToAnime(item.GetProperty("node"), Child(item, "list_status"))));
+
+            if (Text(Child(answer, "paging"), "next") is not { } next)
+                return found;
+
+            if (!Uri.TryCreate(next, UriKind.Absolute, out var address) || address.Scheme != Api.Scheme || address.Authority != Api.Authority)
+                throw new MalException("MyAnimeList named a next page on another site.", 502);
+
+            page = next;
+        }
     }
 
     public async Task<MalAnime?> AnimeAsync(int id, CancellationToken cancellationToken = default)
@@ -63,35 +86,53 @@ public sealed class MyAnimeListAccount(HttpClient http, string clientId, MalToke
         }
     }
 
-    public Task SaveAsync(int id, int watched, string status, bool rewatching, int? rewatched, CancellationToken cancellationToken = default)
+    public async Task<MalAnime> SaveAsync(MalAnime anime, int? watched, string? status, bool? rewatching, int? rewatched,
+        CancellationToken cancellationToken = default)
     {
-        var form = new Dictionary<string, string>
-        {
-            ["status"] = status,
-            ["is_rewatching"] = rewatching ? "true" : "false",
-            ["num_watched_episodes"] = watched.ToString()
-        };
+        var form = new Dictionary<string, string>();
+
+        if (status is not null)
+            form["status"] = status;
+
+        if (rewatching is { } again)
+            form["is_rewatching"] = again ? "true" : "false";
+
+        if (watched is { } episodes)
+            form["num_watched_episodes"] = episodes.ToString(CultureInfo.InvariantCulture);
 
         if (rewatched is { } times)
-            form["num_times_rewatched"] = times.ToString();
+            form["num_times_rewatched"] = times.ToString(CultureInfo.InvariantCulture);
 
-        return SendAsync(HttpMethod.Patch, $"anime/{id}/my_list_status", form, cancellationToken);
+        var saved = await SendAsync(HttpMethod.Patch, $"anime/{anime.Id}/my_list_status", form, cancellationToken);
+
+        return anime with
+        {
+            Status = Text(saved, "status") ?? status ?? anime.Status,
+            Watched = WatchedIn(saved) ?? watched ?? anime.Watched,
+            Rewatching = Child(saved, "is_rewatching").ValueKind is JsonValueKind.True,
+            Rewatched = Number(saved, "num_times_rewatched") ?? rewatched ?? anime.Rewatched,
+            ChangedAt = DateTimeOffset.UtcNow
+        };
     }
 
-    public static MalAnime ToAnime(JsonElement node)
-    {
-        var listed = Child(node, "my_list_status");
+    public static MalAnime ToAnime(JsonElement node) => ToAnime(node, Child(node, "my_list_status"));
 
-        return new MalAnime(
+    private static MalAnime ToAnime(JsonElement node, JsonElement listed) =>
+        new(
             node.GetProperty("id").GetInt32(),
             Text(node, "title") ?? "",
             Text(Child(node, "alternative_titles"), "en") is { Length: > 0 } english ? english : null,
             Number(node, "num_episodes") is > 0 and var episodes ? episodes : null,
-            Number(listed, "num_episodes_watched"),
+            WatchedIn(listed),
             Text(listed, "status"),
             Child(listed, "is_rewatching").ValueKind is JsonValueKind.True,
-            Number(listed, "num_times_rewatched") ?? 0);
-    }
+            Number(listed, "num_times_rewatched") ?? 0,
+            Text(node, "media_type"),
+            Number(Child(node, "start_season"), "year"),
+            Text(Child(node, "main_picture"), "medium"),
+            DateTimeOffset.TryParse(Text(listed, "updated_at"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var changed) ? changed : null);
+
+    private static int? WatchedIn(JsonElement listed) => Number(listed, "num_episodes_watched") ?? Number(listed, "num_watched_episodes");
 
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, Dictionary<string, string>? form,
         CancellationToken cancellationToken)
