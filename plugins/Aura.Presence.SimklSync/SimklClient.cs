@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -37,7 +38,10 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
 
     private static readonly string AppVersion = typeof(SimklClient).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 
+    private static readonly TimeSpan BetweenWrites = TimeSpan.FromSeconds(1);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private long? _lastWrite;
     private SimklTokens? _tokens = tokens;
 
     public async Task<SimklCode> RequestCodeAsync(CancellationToken cancellationToken)
@@ -86,9 +90,23 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
     public async Task<string> UserNameAsync(CancellationToken cancellationToken) =>
         Text((await AuthorizedAsync(HttpMethod.Get, "users/settings", () => null, cancellationToken)).GetProperty("user"), "name") ?? "";
 
-    public async Task<SimklResult> AddToHistoryAsync(JsonObject history, CancellationToken cancellationToken) =>
-        ResultOf(await AuthorizedAsync(HttpMethod.Post, "sync/history",
-            () => new StringContent(history.ToJsonString(), Encoding.UTF8, "application/json"), cancellationToken));
+    public Task<SimklResult> AddToHistoryAsync(JsonObject history, CancellationToken cancellationToken) =>
+        WriteAsync("sync/history", history, cancellationToken);
+
+    public Task<SimklResult> AddToListAsync(JsonObject items, CancellationToken cancellationToken) =>
+        WriteAsync("sync/add-to-list", items, cancellationToken);
+
+    public Task<JsonElement> ActivitiesAsync(CancellationToken cancellationToken) => GetAsync("sync/activities", cancellationToken);
+
+    public Task<JsonElement> AllItemsAsync(string kind, CancellationToken cancellationToken) => GetAsync($"sync/all-items/{kind}", cancellationToken);
+
+    public Task<JsonElement> ChangedItemsAsync(string since, CancellationToken cancellationToken) =>
+        GetAsync($"sync/all-items?date_from={Uri.EscapeDataString(since)}", cancellationToken);
+
+    public Task<JsonElement> ItemIdsAsync(CancellationToken cancellationToken) => GetAsync("sync/all-items?extended=simkl_ids_only", cancellationToken);
+
+    public Task<JsonElement> SearchAsync(string text, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Get, $"search/all?q={Uri.EscapeDataString(text)}&limit=10&extended=full", null, null, cancellationToken);
 
     public static SimklResult ResultOf(JsonElement response)
     {
@@ -102,6 +120,13 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
             : SimklResult.AlreadyWatched;
     }
 
+    private Task<JsonElement> GetAsync(string path, CancellationToken cancellationToken) =>
+        AuthorizedAsync(HttpMethod.Get, path, () => null, cancellationToken);
+
+    private async Task<SimklResult> WriteAsync(string path, JsonObject body, CancellationToken cancellationToken) =>
+        ResultOf(await AuthorizedAsync(HttpMethod.Post, path,
+            () => new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), cancellationToken));
+
     private async Task<JsonElement> AuthorizedAsync(HttpMethod method, string path, Func<HttpContent?> content,
         CancellationToken cancellationToken)
     {
@@ -110,6 +135,9 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
         try
         {
             var current = _tokens ?? throw new SimklException("Not signed in to Simkl.", 401, null);
+
+            if (method == HttpMethod.Post && _lastWrite is { } last && BetweenWrites - Stopwatch.GetElapsedTime(last) is { Ticks: > 0 } wait)
+                await Task.Delay(wait, cancellationToken);
 
             try
             {
@@ -126,6 +154,9 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
         }
         finally
         {
+            if (method == HttpMethod.Post)
+                _lastWrite = Stopwatch.GetTimestamp();
+
             _gate.Release();
         }
     }
@@ -144,7 +175,7 @@ public sealed class SimklClient(HttpClient http, string clientId, SimklTokens? t
         CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(method,
-            $"{Api}{path}?client_id={Uri.EscapeDataString(clientId)}&app-name={AppName}&app-version={AppVersion}");
+            $"{Api}{path}{(path.Contains('?') ? '&' : '?')}client_id={Uri.EscapeDataString(clientId)}&app-name={AppName}&app-version={AppVersion}");
         request.Content = content;
         request.Headers.UserAgent.ParseAdd($"{AppName}/{AppVersion}");
         request.Headers.Accept.ParseAdd("application/json");

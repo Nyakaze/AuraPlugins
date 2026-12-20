@@ -3,7 +3,7 @@ using Aura.Presence.Sdk;
 
 namespace Aura.Presence.SimklSync;
 
-public sealed class SimklSyncPlugin : IPresencePlugin
+public sealed class SimklSyncPlugin(HttpClient http) : IPresencePlugin
 {
     public const string ClientIdSetting = "clientId";
     public const string TokenSetting = "accessToken";
@@ -11,20 +11,27 @@ public sealed class SimklSyncPlugin : IPresencePlugin
     public const string ThresholdSetting = "watchedPercent";
     public const int DefaultThreshold = 80;
 
+    public static readonly string[] AnimeIds = [MediaIdKeys.Kitsu, MediaIdKeys.MyAnimeList, MediaIdKeys.AniList, MediaIdKeys.AniDb];
+
     private static readonly Uri DeveloperPage = new("https://simkl.com/settings/developer/");
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
-    private static readonly string[] AnimeIds = [MediaIdKeys.Kitsu, MediaIdKeys.MyAnimeList, MediaIdKeys.AniList, MediaIdKeys.AniDb];
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly HttpClient _http = http;
     private IPluginContext _context = null!;
     private CancellationTokenSource? _lifetime;
     private SimklClient _simkl = null!;
     private WatchTracker _tracker = null!;
     private IDisposable? _subscription;
+    private IDisposable? _registration;
+    private SimklSite _site = null!;
     private int _threshold;
     private volatile string? _accountName;
     private volatile SimklCode? _code;
     private string? _watching;
+
+    public SimklSyncPlugin() : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
+    {
+    }
 
     public string Id => "simkl-sync";
 
@@ -63,6 +70,9 @@ public sealed class SimklSyncPlugin : IPresencePlugin
         _context = context;
         var clientId = context.Settings.Get(ClientIdSetting, "").Trim();
 
+        if (SetupStep(context.Settings) is not null)
+            SimklSite.Forget(context.DataDirectory);
+
         if (clientId.Length == 0)
         {
             context.ReportHealth(PluginHealth.Waiting, "Step 1 of 2: create a Simkl app and paste its client ID.");
@@ -89,6 +99,7 @@ public sealed class SimklSyncPlugin : IPresencePlugin
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _subscription?.Dispose();
+        _registration?.Dispose();
 
         if (_lifetime is not null)
             await _lifetime.CancelAsync();
@@ -139,6 +150,8 @@ public sealed class SimklSyncPlugin : IPresencePlugin
         _threshold = Math.Clamp(_context.Settings.Get(ThresholdSetting, DefaultThreshold), 50, 100);
         _tracker = new WatchTracker(_threshold);
         _context.ReportHealth(PluginHealth.Healthy, $"Marks what you watch as watched at {_threshold} %.");
+        _site = new SimklSite(_simkl, _context.DataDirectory, _threshold);
+        _registration = _context.Watchlist.Register(_site);
         _subscription = _context.Media.Subscribe(update => OnMediaAsync(update, lifetime));
         _ = Task.Run(() => CheckSignInAsync(lifetime));
     }
@@ -232,14 +245,19 @@ public sealed class SimklSyncPlugin : IPresencePlugin
 
         try
         {
-            if (HistoryFor(media) is not { } history)
+            var picked = _context.Watchlist.PickFor(media) is { } pick ? _site.Picked(pick, media) : null;
+
+            if ((picked is null ? HistoryFor(media) : SimklSite.HistoryOf(picked, media.Episode is { } number ? [new(media.Season, number)] : [])) is not { } history)
             {
                 _context.Log.Info($"No ids for {label}; not syncing it.");
+                Report(SyncOutcome.NoMatch);
                 return;
             }
 
             var result = await _simkl.AddToHistoryAsync(history, token);
             _context.Log.Info($"Simkl answered {result} for {label} ({history.ToJsonString()}).");
+            Report(result switch { SimklResult.Added => SyncOutcome.Synced, SimklResult.AlreadyWatched => SyncOutcome.AlreadyThere, _ => SyncOutcome.NoMatch },
+                result is SimklResult.NotFound ? null : await EntryAsync(picked, media, token));
 
             if (result is SimklResult.Added)
                 _context.ReportHealth(PluginHealth.Healthy, $"Marked {label} as watched.");
@@ -250,17 +268,38 @@ public sealed class SimklSyncPlugin : IPresencePlugin
         catch (SimklException exception) when (exception.Unauthorized)
         {
             SignInRejected(exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or SimklException { Transient: true })
         {
             _tracker.Release(key);
             _context.Log.Warn($"Couldn't reach Simkl for {label}; trying again on the next update.", exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
             _context.ReportHealth(PluginHealth.Degraded, "Couldn't reach Simkl; trying again.");
         }
         catch (Exception exception)
         {
             _context.Log.Error($"Syncing {label} failed.", exception);
+            Report(SyncOutcome.Failed, message: exception.Message);
             _context.ReportHealth(PluginHealth.Degraded, "Couldn't sync the last one; check the log.");
+        }
+
+        void Report(SyncOutcome outcome, SiteEntry? entry = null, string? message = null) =>
+            _context.Watchlist.Report(new SyncReport(media, outcome, entry, message));
+    }
+
+    private async Task<SiteEntry?> EntryAsync(SiteEntry? picked, NowPlaying media, CancellationToken token)
+    {
+        try
+        {
+            var list = await _site.ReadAsync(token);
+
+            return picked is null ? SimklSite.Match(list, media) : list.FirstOrDefault(entry => entry.Id == picked.Id);
+        }
+        catch (Exception exception) when (!token.IsCancellationRequested)
+        {
+            _context.Log.Warn("Couldn't read the Simkl list after a sync.", exception);
+            return null;
         }
     }
 
@@ -272,6 +311,7 @@ public sealed class SimklSyncPlugin : IPresencePlugin
     private void SignInRejected(Exception exception)
     {
         _subscription?.Dispose();
+        _registration?.Dispose();
         _context.Log.Warn("Simkl rejected the sign-in.", exception);
         _context.ReportHealth(PluginHealth.Failed, "Simkl rejected the sign-in; clear the token and sign in again.");
     }
