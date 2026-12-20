@@ -6,7 +6,8 @@
   "uses": [
     "What your video plugins report as playing",
     "Your MyAnimeList account, after you sign in with your own MyAnimeList client",
-    "Port 47301 on this PC, only while you sign in"
+    "Port 47301 on this PC, only while you sign in",
+    "Your MyAnimeList list, which Aura's Watchlist shows and changes when you tell it to"
   ],
   "showsActivity": false,
   "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.MyAnimeListSync"

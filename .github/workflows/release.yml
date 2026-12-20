@@ -15,7 +15,7 @@ permissions:
 concurrency: release
 
 env:
-  AURA_REF: v1.4.0
+  AURA_REF: v1.5.0
 
 defaults:
   run:

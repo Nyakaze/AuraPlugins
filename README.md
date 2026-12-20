@@ -5,9 +5,9 @@ The official plugins for [Aura](https://github.com/Nyakaze/AuraPresence), the Ri
 | Plugin | What it does |
 |---|---|
 | [Stremio](plugins/Aura.Presence.Stremio) | Shows what you watch in Stremio on your profile. Nothing to set up. |
-| [AniList Sync](plugins/Aura.Presence.AniListSync) | Marks the anime episodes you watch as watched on your AniList. |
-| [MyAnimeList Sync](plugins/Aura.Presence.MyAnimeListSync) | Marks the anime episodes you watch as watched on your MyAnimeList. |
-| [Simkl Sync](plugins/Aura.Presence.SimklSync) | Marks the movies, episodes and anime you watch as watched on your Simkl. |
+| [AniList Sync](plugins/Aura.Presence.AniListSync) | Marks the anime episodes you watch as watched on your AniList, and shows your list in Aura's Watchlist. |
+| [MyAnimeList Sync](plugins/Aura.Presence.MyAnimeListSync) | Marks the anime episodes you watch as watched on your MyAnimeList, and shows your list in Aura's Watchlist. |
+| [Simkl Sync](plugins/Aura.Presence.SimklSync) | Marks the movies, episodes and anime you watch as watched on your Simkl, and shows your list in Aura's Watchlist. |
 | [Netflix](plugins/Aura.Presence.Netflix) | Shows what you watch on Netflix in your browser on your profile. Needs the Aura browser extension. |
 | [SerienStream](plugins/Aura.Presence.SerienStream) | Shows what you watch on SerienStream (s.to) and its other addresses in your browser on your profile. Needs the Aura browser extension. |
 | [Roblox](plugins/Aura.Presence.Roblox) | Shows the Roblox game you play on your profile. Nothing to set up. |
