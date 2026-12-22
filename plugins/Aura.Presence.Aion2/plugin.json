@@ -1,0 +1,15 @@
+{
+  "name": "AION 2",
+  "author": "Aura",
+  "description": "Shows where you are in AION 2 and the character you play, with its level, class and party size. Needs Npcap to find your character by itself, alts included.",
+  "category": "Games",
+  "uses": [
+    "Whether AION 2 is running",
+    "The game-flow log that NCSOFT's crash reporter writes on your PC, for logging in, character select and the kind of place you're in",
+    "AION 2's own network traffic on your PC, read with Npcap, for the character you play, whether you're fighting, flying or in a party, and how many players are in it. Aura only reads it, sends nothing to the game and keeps only your last character's name, server, class and level",
+    "AION 2's official character search on aion2.plaync.com, for your character's server and page"
+  ],
+  "processes": ["AION2"],
+  "showsActivity": true,
+  "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Aion2"
+}

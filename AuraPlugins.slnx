@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/plugins/">
+    <Project Path="plugins/Aura.Presence.Aion2/Aura.Presence.Aion2.csproj" />
     <Project Path="plugins/Aura.Presence.AniListSync/Aura.Presence.AniListSync.csproj" />
     <Project Path="plugins/Aura.Presence.Apex/Aura.Presence.Apex.csproj" />
     <Project Path="plugins/Aura.Presence.League/Aura.Presence.League.csproj" />

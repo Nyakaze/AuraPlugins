@@ -51,6 +51,7 @@ jobs:
           dotnet run ValorantChecks.cs
           dotnet run LeagueChecks.cs
           dotnet run WutheringWavesChecks.cs
+          dotnet run Aion2Checks.cs
           dotnet run ApexChecks.cs
           dotnet run MinecraftChecks.cs
           dotnet run SerienStreamChecks.cs
