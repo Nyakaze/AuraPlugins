@@ -272,6 +272,17 @@ Check(Aion2Plugin.Card(inGame, character, false, party: new PresenceParty(2, 5))
       Aion2Plugin.Card(new Aion2Place(Aion2Phase.Lobby, null, since), character, false, party: new PresenceParty(2, 5)) is { Details: "Choosing a Character", Party: null }, "parties and forces show only in game");
 Check(Aion2Plugin.Card(inGame, character, false, null, "In Combat").State == "In the Abyss - In Combat", "the card shows what you're doing");
 
+if (System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName(), System.Net.Sockets.AddressFamily.InterNetwork).FirstOrDefault(address => !System.Net.IPAddress.IsLoopback(address)) is { } own)
+{
+    using var listener = new System.Net.Sockets.TcpListener(own, 0);
+    listener.Start();
+    using var client = new System.Net.Sockets.TcpClient();
+    client.Connect((System.Net.IPEndPoint)listener.LocalEndpoint);
+    var port = ((System.Net.IPEndPoint)client.Client.LocalEndPoint!).Port;
+    Check(Aion2Capture.Connections(new HashSet<int> { 4, Environment.ProcessId }).Any(connection => connection.LocalPort == port) &&
+          Aion2Capture.Connections(new HashSet<int> { 4 }).All(connection => connection.LocalPort != port), "connections of every process of the game are found");
+}
+
 Console.WriteLine("All AION 2 checks passed.");
 
 static byte[] Key(long key) => BitConverter.GetBytes(key);

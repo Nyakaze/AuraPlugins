@@ -276,7 +276,7 @@ public sealed class Aion2Plugin : IPresencePlugin
         {
             try
             {
-                capture.Run(processId, (port, sequence, payload) => Received(streams, port, sequence, payload.Span),
+                capture.Run(ProcessName, (port, sequence, payload) => Received(streams, port, sequence, payload.Span),
                     note => _context.Log.Debug(note), token);
             }
             catch (Exception exception)

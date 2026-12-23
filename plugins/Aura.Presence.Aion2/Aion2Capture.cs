@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -48,7 +49,7 @@ public sealed unsafe partial class Aion2Capture
             ? new Aion2Capture(library)
             : null;
 
-    public void Run(int processId, Action<int, uint, ReadOnlyMemory<byte>> received, Action<string> note, CancellationToken token)
+    public void Run(string processName, Action<int, uint, ReadOnlyMemory<byte>> received, Action<string> note, CancellationToken token)
     {
         nint handle = 0;
         HashSet<int> ports = [];
@@ -62,7 +63,7 @@ public sealed unsafe partial class Aion2Capture
                 if (DateTime.UtcNow >= refreshAt)
                 {
                     refreshAt = DateTime.UtcNow + ConnectionRefresh;
-                    var connections = Connections(processId);
+                    var connections = Connections(ProcessIds(processName));
                     var now = connections.Select(connection => connection.LocalPort).ToHashSet();
                     var address = connections.Count > 0 ? connections[0].Local : null;
 
@@ -160,7 +161,20 @@ public sealed unsafe partial class Aion2Capture
                 packet[payloadStart..payloadEnd].ToArray());
     }
 
-    public static IReadOnlyList<(IPAddress Local, int LocalPort)> Connections(int processId)
+    public static HashSet<int> ProcessIds(string processName)
+    {
+        var ids = new HashSet<int>();
+
+        foreach (var process in Process.GetProcessesByName(processName))
+        {
+            using (process)
+                ids.Add(process.Id);
+        }
+
+        return ids;
+    }
+
+    public static IReadOnlyList<(IPAddress Local, int LocalPort)> Connections(IReadOnlySet<int> processIds)
     {
         var size = 0;
         GetExtendedTcpTable(0, ref size, false, 2, 5, 0);
@@ -182,7 +196,7 @@ public sealed unsafe partial class Aion2Capture
                 var state = Marshal.ReadInt32(at);
                 var remote = new IPAddress((uint)Marshal.ReadInt32(at + 12));
 
-                if (state == 5 && Marshal.ReadInt32(at + 20) == processId && !IPAddress.IsLoopback(remote))
+                if (state == 5 && processIds.Contains(Marshal.ReadInt32(at + 20)) && !IPAddress.IsLoopback(remote))
                     found.Add((new IPAddress((uint)Marshal.ReadInt32(at + 4)), Port(Marshal.ReadInt32(at + 8))));
             }
 
