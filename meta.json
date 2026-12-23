@@ -20,11 +20,11 @@
       "showsActivity": true,
       "repoUrl": "https://github.com/Nyakaze/AuraPlugins/tree/main/plugins/Aura.Presence.Aion2",
       "iconUrl": "plugins/Aura.Presence.Aion2/icon.png",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "sdkVersion": "1.6",
-      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Aion2-1.0.0/Aura.Presence.Aion2-1.0.0.zip",
-      "sha256": "93ae55cf85966ce1125546ee645f6339893f40512c4a7e97b6adae493792c46a",
-      "size": 89963
+      "downloadUrl": "https://github.com/Nyakaze/AuraPlugins/releases/download/Aura.Presence.Aion2-1.0.1/Aura.Presence.Aion2-1.0.1.zip",
+      "sha256": "f5bd3dd73e8dfb1005f6f04a4aaf28df48f55d4501333bec51cf6e64b4f96c80",
+      "size": 90100
     },
     {
       "internalName": "Aura.Presence.AniListSync",
