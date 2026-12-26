@@ -11,6 +11,7 @@ public sealed class Aion2Stream
     private const int MaxEarly = 64;
     private const ushort Container = 0xffff;
     private const ushort SelfInfo = 0x3633;
+    private const int SelfFlags = 5;
 
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
@@ -25,13 +26,18 @@ public sealed class Aion2Stream
 
         if (_synced && Ahead(sequence) > 0)
         {
-            if (_early.Count < MaxEarly)
-            {
-                _early[sequence] = payload.ToArray();
-                return packets;
-            }
+            _early[sequence] = payload.ToArray();
 
+            if (_early.Count <= MaxEarly)
+                return packets;
+
+            var waiting = _early.OrderBy(segment => Ahead(segment.Key)).ToList();
             Lose();
+
+            foreach (var (at, segment) in waiting)
+                packets.AddRange(Feed(at, segment));
+
+            return packets;
         }
 
         Take(sequence, payload, packets);
@@ -229,13 +235,10 @@ public sealed class Aion2Stream
 
         at += 2;
 
-        for (var field = 0; field < 3; field++)
-        {
-            while (at < packet.Length && packet[at] >= 0x80)
-                at++;
-
+        while (at < packet.Length && packet[at] >= 0x80)
             at++;
-        }
+
+        at += 1 + SelfFlags;
 
         if (at >= packet.Length || packet[at] is 0 or > 48 || at + 1 + packet[at] + 11 > packet.Length)
             return null;

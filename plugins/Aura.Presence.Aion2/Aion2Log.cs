@@ -89,6 +89,8 @@ public static partial class Aion2Log
         60 or 61 => "In the Arena",
         200003 => "In Nightmare",
         500030 => "Shugo Festival: Nyerk Shooter",
+        500031 or 500032 => "In a Dimensional Invasion",
+        500033 => "Dimensional Invasion: Incursion of the Spirits",
         500037 => "Shugo Festival: Jump Jump",
         900002 => "In Odylium Repository",
         { } map when dungeons?.GetValueOrDefault(map) is { } name => $"In {name}",

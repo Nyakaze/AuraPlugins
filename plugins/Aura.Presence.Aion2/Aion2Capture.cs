@@ -13,6 +13,7 @@ public sealed unsafe partial class Aion2Capture
     private const int Snaplen = 65535;
     private const int TimeoutMs = 250;
     private const uint NetmaskUnknown = 0xffffffff;
+    private const int WebPort = 443;
 
     private static readonly TimeSpan ConnectionRefresh = TimeSpan.FromSeconds(2);
 
@@ -64,17 +65,15 @@ public sealed unsafe partial class Aion2Capture
                 {
                     refreshAt = DateTime.UtcNow + ConnectionRefresh;
                     var connections = Connections(ProcessIds(processName));
-                    var now = connections.Select(connection => connection.LocalPort).ToHashSet();
+                    var now = connections.Select(connection => connection.RemotePort).ToHashSet();
                     var address = connections.Count > 0 ? connections[0].Local : null;
 
-                    if (!Equals(address, local))
+                    if (address is not null && !Equals(address, local))
                     {
                         Close(ref handle);
                         local = address;
                         ports = [];
-
-                        if (address is not null)
-                            handle = Open(address, note);
+                        handle = Open(address, note);
 
                         if (handle == 0)
                             local = null;
@@ -84,7 +83,7 @@ public sealed unsafe partial class Aion2Capture
                     {
                         ports = now;
 
-                        if (!Filter(handle, $"tcp and ({string.Join(" or ", ports.Order().Select(port => $"dst port {port}"))})"))
+                        if (!Filter(handle, $"tcp and ({string.Join(" or ", ports.Order().Select(port => $"src port {port}"))})"))
                         {
                             note($"Npcap couldn't filter the game's traffic: {Marshal.PtrToStringUTF8((nint)_error(handle))}");
                             Close(ref handle);
@@ -116,7 +115,7 @@ public sealed unsafe partial class Aion2Capture
 
                 var packet = new ReadOnlySpan<byte>(data, (int)*(uint*)(header + 8));
 
-                if (Payload(packet, _datalink(handle)) is { } found && !found.Payload.IsEmpty && ports.Contains(found.DestinationPort))
+                if (Payload(packet, _datalink(handle)) is { } found && !found.Payload.IsEmpty && ports.Contains(found.SourcePort))
                     received(found.DestinationPort, found.Sequence, found.Payload);
             }
         }
@@ -126,7 +125,7 @@ public sealed unsafe partial class Aion2Capture
         }
     }
 
-    public static (int DestinationPort, uint Sequence, ReadOnlyMemory<byte> Payload)? Payload(ReadOnlySpan<byte> packet, int linkType)
+    public static (int SourcePort, int DestinationPort, uint Sequence, ReadOnlyMemory<byte> Payload)? Payload(ReadOnlySpan<byte> packet, int linkType)
     {
         var ip = linkType switch
         {
@@ -157,7 +156,7 @@ public sealed unsafe partial class Aion2Capture
 
         return payloadStart > payloadEnd
             ? null
-            : (BinaryPrimitives.ReadUInt16BigEndian(packet[(tcp + 2)..]), BinaryPrimitives.ReadUInt32BigEndian(packet[(tcp + 4)..]),
+            : (BinaryPrimitives.ReadUInt16BigEndian(packet[tcp..]), BinaryPrimitives.ReadUInt16BigEndian(packet[(tcp + 2)..]), BinaryPrimitives.ReadUInt32BigEndian(packet[(tcp + 4)..]),
                 packet[payloadStart..payloadEnd].ToArray());
     }
 
@@ -174,7 +173,7 @@ public sealed unsafe partial class Aion2Capture
         return ids;
     }
 
-    public static IReadOnlyList<(IPAddress Local, int LocalPort)> Connections(IReadOnlySet<int> processIds)
+    public static IReadOnlyList<(IPAddress Local, int RemotePort)> Connections(IReadOnlySet<int> processIds)
     {
         var size = 0;
         GetExtendedTcpTable(0, ref size, false, 2, 5, 0);
@@ -195,9 +194,10 @@ public sealed unsafe partial class Aion2Capture
                 var at = buffer + 4 + row * 24;
                 var state = Marshal.ReadInt32(at);
                 var remote = new IPAddress((uint)Marshal.ReadInt32(at + 12));
+                var remotePort = Port(Marshal.ReadInt32(at + 16));
 
-                if (state == 5 && processIds.Contains(Marshal.ReadInt32(at + 20)) && !IPAddress.IsLoopback(remote))
-                    found.Add((new IPAddress((uint)Marshal.ReadInt32(at + 4)), Port(Marshal.ReadInt32(at + 8))));
+                if (state == 5 && remotePort != WebPort && processIds.Contains(Marshal.ReadInt32(at + 20)) && !IPAddress.IsLoopback(remote))
+                    found.Add((new IPAddress((uint)Marshal.ReadInt32(at + 4)), remotePort));
             }
 
             return found;

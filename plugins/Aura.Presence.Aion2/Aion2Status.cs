@@ -15,6 +15,7 @@ public sealed class Aion2Status
     private const ushort MemberMoved = 0x921c;
     private const ushort PartyLeft = 0x9213;
     private const ushort Disbanded = 0x921f;
+    private const ushort ServerEntered = 0x9232;
     private const long Myself = 0;
     private const int LeaderAt = 9;
     private const int ForceSize = 20;
@@ -63,7 +64,7 @@ public sealed class Aion2Status
 
                 _party.Add(BinaryPrimitives.ReadInt64LittleEndian(data));
                 break;
-            case PartyLeft or Disbanded:
+            case PartyLeft or Disbanded or ServerEntered:
                 _party.Clear();
                 break;
             case Fighting when Entity(ref data) is { } entity && data.Length >= 2:

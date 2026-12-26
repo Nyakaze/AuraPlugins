@@ -49,7 +49,7 @@ Check(Aion2Log.Where(20) == "In the Abyss" && Aion2Log.Where(50) == "At Home" &&
       Aion2Log.Where(101001) == "On a Quest" && Aion2Log.Where(840032) == "On a Quest" && Aion2Log.Where(900002) == "In Odylium Repository" && Aion2Log.Where(900001) == "In the Unknown Fissure" &&
       Aion2Log.Where(910043) == "In Depository of Fates" && Aion2Log.Where(910013) == "In an Ascension Trial" && Aion2Log.Where(1110) == "Exploring Atreia" &&
       Aion2Log.Where(500037) == "Shugo Festival: Jump Jump" && Aion2Log.Where(500030) == "Shugo Festival: Nyerk Shooter" &&
-      Aion2Log.Where(500032) == "At the Shugo Festival" && Aion2Log.Where(600012) == "In Urugugu Canyon" && Aion2Log.Where(600092) == "In Ferocious Horn Den" &&
+      Aion2Log.Where(500033) == "Dimensional Invasion: Incursion of the Spirits" && Aion2Log.Where(500031) == "In a Dimensional Invasion" && Aion2Log.Where(500032) == "In a Dimensional Invasion" && Aion2Log.Where(500039) == "At the Shugo Festival" && Aion2Log.Where(600012) == "In Urugugu Canyon" && Aion2Log.Where(600092) == "In Ferocious Horn Den" &&
       Aion2Log.Where(600002) == "In Krao Cave" && Aion2Log.Where(600055) == "In a Transcendence Dungeon" && Aion2Log.Where(600065) == "In a Transcendence Dungeon" && Aion2Log.Where(600102) == "In a Party Dungeon" && Aion2Log.Where(504013) == "In the Abyss" &&
       Aion2Log.Where(1010) == "Exploring Atreia" && Aion2Log.Where(null) == "Exploring Atreia", "map kinds");
 
@@ -147,9 +147,10 @@ var selected = Packet(0x61a0, [1, 2, .. Key(X), 0, 0]);
 var roster = Packet(0x8a05, [.. Key(Kit), 0x22, 0, 0, 0, 3, .. "Kit"u8, 0x2d, 0, 0, 0, .. Key(X), 0x1a, 0, 0, 0, 1, (byte)'X', 0x2d, 0, 0, 0]);
 byte[] entered = [0x93, 0x18, 0xdf, 0x81, 0xc1, 0x28, 0x37, 4, .. "Mira"u8, 0x15, 0x05, 0x1a, 0, 0, 0, 1, 0x2d, 0, 0, 0, 0x50, .. Key(X)];
 Check(Aion2Stream.Self(Packet(0x3633, entered)) == new Aion2Self("Mira", 1301, 26, 45), "entering the world gives name, server, class and level");
+Check(Aion2Stream.Self(Packet(0x3633, [.. entered[..2], 0x5f, .. entered[3..]])) == new Aion2Self("Mira", 1301, 26, 45), "so does entering a festival game, where a flag is off");
 Check(Aion2Stream.Self(Packet(0x3634, entered)) is null && Aion2Stream.Self(list) is null && Aion2Stream.Self(roster) is null, "other packets don't name you");
-Check(Aion2Stream.Self(Packet(0x3633, [1, 1, 1, 2, 0xff, 0xfe, .. new byte[11]])) is null &&
-      Aion2Stream.Self(Packet(0x3633, [0x80, 0x80])) is null && Aion2Stream.Self(Packet(0x3633, [1, 1, 1, 40, .. Key(X)])) is null, "broken or cut names are skipped");
+Check(Aion2Stream.Self(Packet(0x3633, [1, 1, 1, 1, 1, 1, 2, 0xff, 0xfe, .. new byte[11]])) is null &&
+      Aion2Stream.Self(Packet(0x3633, [0x80, 0x80])) is null && Aion2Stream.Self(Packet(0x3633, [1, 1, 1, 1, 1, 1, 40, .. Key(X)])) is null, "broken or cut names are skipped");
 
 string[] entries =
 [
@@ -187,6 +188,8 @@ Check(stream.Feed(next + (uint)list.Length, selected).Count == 0 && stream.Feed(
 next += (uint)(list.Length + selected.Length);
 Check(Enumerable.Range(0, 64).All(at => stream.Feed(next + 100 + (uint)at, selected[..1]).Count == 0) && stream.Feed(next + 1000, selected).Count == 1,
     "after a lost segment it syncs again");
+next += 1000 + (uint)selected.Length;
+Check(Enumerable.Range(1, 65).Sum(at => stream.Feed(next + (uint)(at * list.Length), list).Count) == 65, "nothing after a lost segment is thrown away");
 
 var mira = new Aion2Self("Mira", 1301, 26, 45);
 Check(Aion2Character.Playing(mira, null) == new Aion2Character("Mira", 45, "Sorcerer", "", null), "the game's own data is enough for a character");
@@ -201,8 +204,8 @@ Check(Aion2Plugin.Card(inGame, Aion2Character.Playing(mira with { ClassId = 99 }
 
 byte[] ethernet = [.. new byte[12], 0x08, 0x00, 0x45, 0, 0, 44, 0, 0, 0, 0, 64, 6, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8,
     0x1f, 0x90, 0xc6, 0x17, 0, 0, 0x03, 0xe8, 0, 0, 0, 0, 0x50, 0x18, 0, 0, 0, 0, 0, 0, .. "data"u8, 0, 0];
-Check(Aion2Capture.Payload(ethernet, 1) is { DestinationPort: 50711, Sequence: 1000 } tcp && tcp.Payload.Span.SequenceEqual("data"u8),
-    "TCP payload, port and sequence from an Ethernet frame, without its padding");
+Check(Aion2Capture.Payload(ethernet, 1) is { SourcePort: 8080, DestinationPort: 50711, Sequence: 1000 } tcp && tcp.Payload.Span.SequenceEqual("data"u8),
+    "TCP payload, ports and sequence from an Ethernet frame, without its padding");
 Check(Aion2Capture.Load(Path.Combine(Path.GetTempPath(), "no-npcap.dll")) is null, "without Npcap there is nothing to load");
 Check(Aion2Capture.Payload(ethernet[..20], 1) is null && Aion2Capture.Payload(ethernet, 147) is null, "short frames and unknown links are skipped");
 
@@ -260,6 +263,14 @@ Got(0x9213, 0);
 Got(0x9200, Group(1, 1));
 status.Entered("Mira");
 Check(status.Party is null, "another character starts without a party");
+Got(0x9200, Group(1, 5));
+Got(0x9232, new byte[8]);
+Got(0x9200, Group(1, 5));
+status.Entered("Mira");
+Check(status.Party == new PresenceParty(5, 5), "a party moves to another server with you");
+Got(0x9232, new byte[8]);
+status.Entered("Mira");
+Check(status.Party is null, "a party that ended on the way to another server is gone");
 Got(0x9200, Group(1, 1));
 Got(0x9213, 0);
 Got(0x8d21, 0x80);
@@ -278,9 +289,9 @@ if (System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName(), System.Net.Soc
     listener.Start();
     using var client = new System.Net.Sockets.TcpClient();
     client.Connect((System.Net.IPEndPoint)listener.LocalEndpoint);
-    var port = ((System.Net.IPEndPoint)client.Client.LocalEndPoint!).Port;
-    Check(Aion2Capture.Connections(new HashSet<int> { 4, Environment.ProcessId }).Any(connection => connection.LocalPort == port) &&
-          Aion2Capture.Connections(new HashSet<int> { 4 }).All(connection => connection.LocalPort != port), "connections of every process of the game are found");
+    var port = ((System.Net.IPEndPoint)client.Client.RemoteEndPoint!).Port;
+    Check(Aion2Capture.Connections(new HashSet<int> { 4, Environment.ProcessId }).Any(connection => connection.RemotePort == port) &&
+          Aion2Capture.Connections(new HashSet<int> { 4 }).All(connection => connection.RemotePort != port), "connections of every process of the game are found");
 }
 
 Console.WriteLine("All AION 2 checks passed.");
