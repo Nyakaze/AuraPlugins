@@ -15,6 +15,7 @@ public sealed partial class StremioPlugin : IPresencePlugin
     private const int MissingPollsBeforeClear = 4;
     private const string UnknownTitle = "Stremio";
     private const string HideWhenPausedSetting = "hideWhenPaused";
+    private const string PausedOnlySetting = "pausedOnly";
 
     private readonly StremioMediaSession _session = new();
     private readonly StremioLibrary _library = new();
@@ -25,6 +26,7 @@ public sealed partial class StremioPlugin : IPresencePlugin
     private CancellationTokenSource? _lifetime;
     private Task? _loop;
     private bool _hideWhenPaused;
+    private bool _pausedOnly;
     private DateTimeOffset? _pausedSince;
 
     private string? _title;
@@ -48,13 +50,16 @@ public sealed partial class StremioPlugin : IPresencePlugin
     public IReadOnlyList<PluginSetting> Settings =>
     [
         new ToggleSetting(HideWhenPausedSetting, "Hide when paused", false,
-            "Hides your Discord activity after 5 minutes paused. It comes back when you press play.")
+            "Hides your Discord activity after 5 minutes paused. It comes back when you press play."),
+        new ToggleSetting(PausedOnlySetting, "Show only \"Paused\" while paused", true,
+            "Shows \"Paused\" instead of \"S01E02 - Paused\". The episode comes back when you press play.")
     ];
 
     public Task StartAsync(IPluginContext context, CancellationToken cancellationToken)
     {
         _context = context;
         _hideWhenPaused = context.Settings.Get(HideWhenPausedSetting, false);
+        _pausedOnly = context.Settings.Get(PausedOnlySetting, true);
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _loop = Task.Run(() => RunAsync(_lifetime.Token), CancellationToken.None);
 
@@ -260,9 +265,9 @@ public sealed partial class StremioPlugin : IPresencePlugin
         entry is not null && lookup is not null &&
         entry.TryGetValue(MediaIdKeys.Imdb, out var imdb) && lookup.TryGetValue(MediaIdKeys.Imdb, out var lookedUp) && imdb == lookedUp;
 
-    public static string? StateLine(NowPlaying media)
+    public static string? StateLine(NowPlaying media, bool pausedOnly = false)
     {
-        var label = media.Kind switch
+        var label = pausedOnly && media.State is PlaybackState.Paused ? null : media.Kind switch
         {
             MediaKind.Episode when media.Season is null => $"Episode {media.Episode}",
             MediaKind.Episode => $"S{media.Season:00}E{media.Episode ?? 1:00}",
@@ -288,7 +293,7 @@ public sealed partial class StremioPlugin : IPresencePlugin
             Kind = ActivityKind.Watching,
             Name = media.Title,
             Details = media.Title,
-            State = StateLine(media),
+            State = StateLine(media, _pausedOnly),
             LargeImage = new PresenceImage(media.PosterUrl ?? IconUrl, media.EpisodeTitle ?? media.Title),
             StartedAt = startedAt,
             EndsAt = startedAt is { } start && media.Duration is { } duration ? start + duration : null,

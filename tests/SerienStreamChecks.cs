@@ -79,6 +79,8 @@ Check(unknown.Ids.Count == 0 && unknown.PosterUrl is null && unknown.State == Pl
 
 Check(SerienStreamPlugin.StateLine(episode) == "S02E01", "state line");
 Check(SerienStreamPlugin.StateLine(unknown) == "S01E03 - Paused", "paused state line");
+Check(SerienStreamPlugin.StateLine(unknown, true) == "Paused", "the paused-only option replaces the episode");
+Check(SerienStreamPlugin.StateLine(episode, true) == "S02E01", "the paused-only option keeps the episode while playing");
 
 var now = DateTimeOffset.UtcNow;
 Check(!SerienStreamPlugin.HidesActivity(false, now - 10 * minutes, now), "hide off keeps a long pause");

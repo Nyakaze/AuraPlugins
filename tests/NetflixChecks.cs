@@ -52,6 +52,8 @@ Check(episode.Ids[MediaIdKeys.Imdb] == "tt5753856" && episode.Position == 10 * m
 Check(NetflixPlugin.StateLine(episode) == "S02E02" && episode.EpisodeTitle == "Dark Matter", "episode state line");
 Check(NetflixPlugin.StateLine(NetflixPlugin.ToNowPlaying(dark, null, paused)) == "S02E02 - Paused", "paused episode");
 Check(NetflixPlugin.StateLine(NetflixPlugin.ToNowPlaying(onion, null, paused)) == "Movie (2022) - Paused", "paused movie");
+Check(NetflixPlugin.StateLine(NetflixPlugin.ToNowPlaying(dark, null, paused), true) == "Paused", "the paused-only option replaces the episode");
+Check(NetflixPlugin.StateLine(episode, true) == "S02E02", "the paused-only option keeps the episode while playing");
 
 var now = DateTimeOffset.UtcNow;
 Check(!NetflixPlugin.HidesActivity(false, now - 10 * minutes, now), "hide off keeps a long pause");

@@ -12,6 +12,7 @@ public sealed class SerienStreamPlugin : IPresencePlugin
     private const int MissingPollsBeforeClear = 3;
     private const int FetchAttempts = 3;
     private const string HideWhenPausedSetting = "hideWhenPaused";
+    private const string PausedOnlySetting = "pausedOnly";
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RepublishInterval = TimeSpan.FromSeconds(15);
@@ -35,6 +36,7 @@ public sealed class SerienStreamPlugin : IPresencePlugin
     private int _imdbFetches;
     private int _missingPolls;
     private bool _hideWhenPaused;
+    private bool _pausedOnly;
     private DateTimeOffset? _pausedSince;
     private string? _shownKey;
     private DateTimeOffset? _shownStart;
@@ -51,13 +53,16 @@ public sealed class SerienStreamPlugin : IPresencePlugin
     public IReadOnlyList<PluginSetting> Settings =>
     [
         new ToggleSetting(HideWhenPausedSetting, "Hide when paused", false,
-            "Hides your Discord activity after 5 minutes paused. It comes back when you press play.")
+            "Hides your Discord activity after 5 minutes paused. It comes back when you press play."),
+        new ToggleSetting(PausedOnlySetting, "Show only \"Paused\" while paused", true,
+            "Shows \"Paused\" instead of \"S01E02 - Paused\". The episode comes back when you press play.")
     ];
 
     public Task StartAsync(IPluginContext context, CancellationToken cancellationToken)
     {
         _context = context;
         _hideWhenPaused = context.Settings.Get(HideWhenPausedSetting, false);
+        _pausedOnly = context.Settings.Get(PausedOnlySetting, true);
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _loop = Task.Run(() => RunAsync(_lifetime.Token), CancellationToken.None);
 
@@ -97,8 +102,15 @@ public sealed class SerienStreamPlugin : IPresencePlugin
         Duration = video.Duration
     };
 
-    public static string StateLine(NowPlaying media) =>
-        $"S{media.Season:00}E{media.Episode:00}" + (media.State is PlaybackState.Paused ? " - Paused" : "");
+    public static string StateLine(NowPlaying media, bool pausedOnly = false)
+    {
+        var label = $"S{media.Season:00}E{media.Episode:00}";
+
+        if (media.State is not PlaybackState.Paused)
+            return label;
+
+        return pausedOnly ? "Paused" : $"{label} - Paused";
+    }
 
     public static bool HidesActivity(bool hideWhenPaused, DateTimeOffset? pausedSince, DateTimeOffset now) =>
         hideWhenPaused && now - pausedSince >= PausedHideDelay;
@@ -239,7 +251,7 @@ public sealed class SerienStreamPlugin : IPresencePlugin
             Kind = ActivityKind.Watching,
             Name = media.Title,
             Details = media.Title,
-            State = StateLine(media),
+            State = StateLine(media, _pausedOnly),
             LargeImage = new PresenceImage(media.PosterUrl ?? IconUrl, media.EpisodeTitle ?? media.Title),
             StartedAt = startedAt,
             EndsAt = startedAt + media.Duration

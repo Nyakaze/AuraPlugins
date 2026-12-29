@@ -98,6 +98,8 @@ Check(!StremioPlugin.MergeIds(entryIds, new Dictionary<string, string> { [MediaI
 Check(!StremioPlugin.MergeIds(entryIds, new Dictionary<string, string> { [MediaIdKeys.AniList] = "1" }).ContainsKey(MediaIdKeys.AniList),
     "a lookup without an imdb id can't be confirmed");
 Check(StremioPlugin.StateLine(show with { State = PlaybackState.Paused }) == "S03E02 - Paused", "paused episode state line");
+Check(StremioPlugin.StateLine(show with { State = PlaybackState.Paused }, true) == "Paused", "the paused-only option replaces the episode");
+Check(StremioPlugin.StateLine(show with { State = PlaybackState.Playing }, true) == "S03E02", "the paused-only option keeps the episode while playing");
 Check(StremioPlugin.StateLine(show with { Kind = MediaKind.Other }) is null, "an unknown episode shows no made-up label");
 Check(StremioPlugin.StateLine(show with { Kind = MediaKind.Other, State = PlaybackState.Paused }) == "Paused", "an unknown episode still shows pause");
 Check(StremioPlugin.StateLine(show with { Kind = MediaKind.Movie, Year = 2024 }) == "Movie (2024)", "movie state line");
